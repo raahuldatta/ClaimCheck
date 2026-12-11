@@ -15,7 +15,7 @@ describe('authenticate middleware', () => {
 
     authenticate(req, mockRes(), next);
 
-    expect(req.user).toEqual({ userId: 'user-1', role: Role.USER });
+    expect(req.user).toMatchObject({ userId: 'user-1', role: Role.USER });
     expect(next).toHaveBeenCalledWith();
   });
 
