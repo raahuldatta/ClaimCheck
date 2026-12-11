@@ -132,9 +132,12 @@ export async function addSeats(id: string, seats: unknown): Promise<Event> {
     throw new NotFoundError('Event not found');
   }
 
+  // Uses Prisma's atomic `increment` (translates to seatsAvailable =
+  // seatsAvailable + N in SQL) rather than existing.seatsAvailable +
+  // seatsToAdd, so two concurrent add-seats calls can't lose an update.
   return prisma.event.update({
     where: { id },
-    data: { seatsAvailable: existing.seatsAvailable + seatsToAdd },
+    data: { seatsAvailable: { increment: seatsToAdd } },
   });
 }
 
