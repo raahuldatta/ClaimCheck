@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { ConflictError, ValidationError } from '../utils/errors';
+import { ConflictError, UnauthorizedError, ValidationError } from '../utils/errors';
 import { signToken } from '../utils/jwt';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -40,6 +40,20 @@ export async function register(email: string, password: string, role?: string): 
   const user = await prisma.user.create({
     data: { email, passwordHash, role: requestedRole },
   });
+
+  return {
+    user: { id: user.id, email: user.email, role: user.role },
+    token: signToken({ userId: user.id, role: user.role }),
+  };
+}
+
+export async function login(email: string, password: string): Promise<AuthResult> {
+  assertValidCredentials(email, password);
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    throw new UnauthorizedError();
+  }
 
   return {
     user: { id: user.id, email: user.email, role: user.role },
