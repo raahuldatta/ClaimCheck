@@ -29,6 +29,43 @@ const CAPABILITIES = [
   },
 ];
 
+const STEPS = [
+  {
+    number: '01',
+    title: 'Register',
+    description: 'Create a free account as an attendee, or as an organizer if you\'re running the event yourself.',
+  },
+  {
+    number: '02',
+    title: 'Browse and book',
+    description: 'Search by name, venue, category, date, or price, then choose how many tickets you need.',
+  },
+  {
+    number: '03',
+    title: 'Manage anytime',
+    description: 'Cancel before an event starts and get your seats back, or edit the event if you\'re the organizer.',
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Do I need an account to book tickets?',
+    answer: 'Yes. Registering is free and takes a minute - you need an account to browse events, book, and manage your bookings.',
+  },
+  {
+    question: "Can I get my seats back if my plans change?",
+    answer: "Yes. Cancel any booking before the event starts and its tickets are returned to the event's seat count automatically.",
+  },
+  {
+    question: 'Can I run my own events?',
+    answer: 'Choose "Organizer" when you register to create events, update their details, and add seats - there\'s no separate approval step.',
+  },
+  {
+    question: 'What kinds of events are on Marquee?',
+    answer: 'Concerts, conferences, sports, and theatre - anything an organizer lists through the same event form.',
+  },
+];
+
 const PREVIEW_EVENTS = [
   {
     name: 'Harbor Lights — Indie Night',
@@ -86,9 +123,9 @@ export function HomePage() {
           clickSurge
         />
       </div>
-      {/* A uniform scrim, not just behind the hero text: the capabilities
-          list below has no surface panel behind it either, so every
-          section needs the same contrast guarantee against the animation. */}
+      {/* A uniform scrim, not just behind the hero text: every section
+          below sits directly on the page background too, so all of them
+          need the same contrast guarantee against the animation. */}
       <div className="fixed inset-0 -z-10 bg-background/75" />
 
       <section className="relative overflow-hidden py-16 sm:py-24">
@@ -159,19 +196,60 @@ export function HomePage() {
         </div>
       </section>
 
-      <div className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
-        <div className="grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
+      <section className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <h2 className="font-display text-2xl font-semibold text-foreground">What you can do</h2>
+        <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
           {CAPABILITIES.map((item) => (
             <div key={item.label} className="flex gap-3">
               <item.icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
               <div>
-                <h2 className="font-medium text-foreground">{item.label}</h2>
+                <h3 className="font-medium text-foreground">{item.label}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
               </div>
             </div>
           ))}
         </div>
-      </div>
+      </section>
+
+      <section className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <h2 className="font-display text-2xl font-semibold text-foreground">How it works</h2>
+        <div className="mt-8 grid grid-cols-1 gap-10 sm:grid-cols-3">
+          {STEPS.map((step) => (
+            <div key={step.number}>
+              <span className="font-display text-3xl font-semibold text-accent-ink">{step.number}</span>
+              <h3 className="mt-3 font-medium text-foreground">{step.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{step.description}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <h2 className="font-display text-2xl font-semibold text-foreground">Questions</h2>
+        <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
+          {FAQS.map((faq) => (
+            <div key={faq.question}>
+              <h3 className="font-medium text-foreground">{faq.question}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{faq.answer}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer className="relative border-t border-border">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-10 text-center sm:flex-row sm:justify-between sm:px-6 sm:text-left">
+          <span className="font-display text-lg font-semibold text-foreground">Marquee</span>
+          <p className="text-sm text-muted-foreground">Ticket booking for concerts, conferences, sports, and theatre.</p>
+          <div className="flex items-center gap-4 text-sm">
+            <Link to="/login" className="text-muted-foreground transition-colors hover:text-foreground">
+              Log in
+            </Link>
+            <Link to="/register" className="text-muted-foreground transition-colors hover:text-foreground">
+              Register
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
