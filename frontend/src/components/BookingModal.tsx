@@ -3,6 +3,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import type { Event } from '../types';
 import { getErrorMessage } from '../lib/api';
+import { formatCurrency } from '../lib/eventHelpers';
 
 interface BookingModalProps {
   event: Event;
@@ -67,7 +68,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
       >
         <h2 className="font-display text-2xl font-semibold text-card-foreground">{event.name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {event.venue} · ${event.price.toFixed(2)} / ticket
+          {event.venue} · {formatCurrency(event.price)} / ticket
         </p>
 
         <div className="mt-6">
@@ -105,7 +106,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
         </div>
 
         <p className="mt-4 font-display text-xl font-semibold tabular-nums text-accent-ink">
-          Total: ${(event.price * tickets).toFixed(2)}
+          Total: {formatCurrency(event.price * tickets)}
         </p>
 
         {error && (

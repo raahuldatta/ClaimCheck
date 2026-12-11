@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, getErrorMessage } from '../lib/api';
-import { formatDate } from '../lib/eventHelpers';
+import { formatCurrency, formatDate } from '../lib/eventHelpers';
 import type { Event } from '../types';
 import { EventFormModal, type EventFormValues } from '../components/EventFormModal';
 
@@ -118,7 +118,7 @@ export function AdminEventsPage() {
                     </p>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{formatDate(event.dateTime)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">${event.price.toFixed(2)}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{formatCurrency(event.price)}</td>
                   <td className="px-4 py-3 text-muted-foreground">{event.seatsAvailable}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-2">

@@ -1,5 +1,5 @@
 import type { Event } from '../types';
-import { formatDate, hasEventStarted } from '../lib/eventHelpers';
+import { formatCurrency, formatDate, hasEventStarted } from '../lib/eventHelpers';
 
 const CATEGORY_LABELS: Record<string, string> = {
   concert: 'Concert',
@@ -32,7 +32,7 @@ export function EventCard({ event, onBook }: EventCardProps) {
       <div className="mt-auto flex items-center justify-between pt-2">
         <div>
           <p className="font-display text-2xl font-semibold tabular-nums text-card-foreground">
-            ${event.price.toFixed(2)}
+            {formatCurrency(event.price)}
           </p>
           <p className="text-xs text-muted-foreground">
             {isSoldOut ? 'Sold out' : `${event.seatsAvailable} seat(s) left`}

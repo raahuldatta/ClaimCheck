@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, getErrorMessage } from '../lib/api';
-import { formatDate, hasEventStarted } from '../lib/eventHelpers';
+import { formatCurrency, formatDate, hasEventStarted } from '../lib/eventHelpers';
 import type { Booking } from '../types';
 
 export function MyBookingsPage() {
@@ -71,7 +71,7 @@ export function MyBookingsPage() {
                     {booking.event.venue} · {formatDate(booking.event.dateTime)}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {booking.tickets} ticket(s) · ${booking.totalPrice.toFixed(2)} · booked{' '}
+                    {booking.tickets} ticket(s) · {formatCurrency(booking.totalPrice)} · booked{' '}
                     {formatDate(booking.bookedAt)}
                   </p>
                 </div>

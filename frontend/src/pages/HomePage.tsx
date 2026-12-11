@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { Search, Zap, Undo2, Settings2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import LightTunnel from '../components/LightTunnel';
+import { formatCurrency } from '../lib/eventHelpers';
 
 const CAPABILITIES = [
   {
@@ -71,14 +72,14 @@ const PREVIEW_EVENTS = [
     name: 'Harbor Lights — Indie Night',
     venue: 'The Crescent',
     date: 'Sat, Jul 18 · 8:00 PM',
-    price: '$42',
+    price: 1499,
     status: '12 seats left',
   },
   {
     name: 'Founders Summit 2027',
     venue: 'Civic Hall',
     date: 'Tue, Sep 9 · 9:00 AM',
-    price: '$180',
+    price: 4999,
     status: 'Sold out',
   },
 ];
@@ -183,7 +184,7 @@ export function HomePage() {
                       </div>
                       <div className="text-right">
                         <p className="font-display text-lg font-semibold tabular-nums text-card-foreground">
-                          {event.price}
+                          {formatCurrency(event.price)}
                         </p>
                         <p className="text-xs text-muted-foreground">{event.status}</p>
                       </div>

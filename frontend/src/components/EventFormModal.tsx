@@ -149,7 +149,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
           </label>
 
           <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
-            Price ($)
+            Price (₹)
             <input
               required
               type="number"
