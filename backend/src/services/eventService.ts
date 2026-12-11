@@ -42,6 +42,13 @@ function requireNonNegativeInteger(value: unknown, field: string): number {
   return num;
 }
 
+function requirePositiveInteger(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new ValidationError(`${field} must be a whole number of at least 1`);
+  }
+  return value;
+}
+
 export async function createEvent(input: CreateEventInput): Promise<Event> {
   const eventCode = requireNonEmptyString(input.eventCode, 'eventCode');
   const name = requireNonEmptyString(input.name, 'name');
@@ -111,6 +118,20 @@ export async function deleteEvent(id: string): Promise<void> {
     throw new NotFoundError('Event not found');
   }
   await prisma.event.delete({ where: { id } });
+}
+
+export async function addSeats(id: string, seats: unknown): Promise<Event> {
+  const seatsToAdd = requirePositiveInteger(seats, 'seats');
+
+  const existing = await prisma.event.findUnique({ where: { id } });
+  if (!existing) {
+    throw new NotFoundError('Event not found');
+  }
+
+  return prisma.event.update({
+    where: { id },
+    data: { seatsAvailable: existing.seatsAvailable + seatsToAdd },
+  });
 }
 
 export interface EventSearchFilters {

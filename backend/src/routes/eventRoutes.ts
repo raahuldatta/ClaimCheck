@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate';
 import { requireAdmin } from '../middleware/requireAdmin';
 import {
+  addSeatsHandler,
   createEventHandler,
   deleteEventHandler,
   listEventsHandler,
@@ -18,3 +19,4 @@ eventRoutes.get('/search', searchEventsHandler);
 eventRoutes.get('/', listEventsHandler);
 eventRoutes.put('/:id', requireAdmin, updateEventHandler);
 eventRoutes.delete('/:id', requireAdmin, deleteEventHandler);
+eventRoutes.post('/:id/add-seats', requireAdmin, addSeatsHandler);
