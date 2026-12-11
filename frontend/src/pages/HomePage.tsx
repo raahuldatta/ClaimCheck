@@ -196,7 +196,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+      <section id="what-you-can-do" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <h2 className="font-display text-2xl font-semibold text-foreground">What you can do</h2>
         <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
           {CAPABILITIES.map((item) => (
@@ -211,7 +211,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+      <section id="how-it-works" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <h2 className="font-display text-2xl font-semibold text-foreground">How it works</h2>
         <div className="mt-8 grid grid-cols-1 gap-10 sm:grid-cols-3">
           {STEPS.map((step) => (
@@ -224,7 +224,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+      <section id="questions" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <h2 className="font-display text-2xl font-semibold text-foreground">Questions</h2>
         <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
           {FAQS.map((faq) => (
@@ -237,17 +237,67 @@ export function HomePage() {
       </section>
 
       <footer className="relative border-t border-border">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-10 text-center sm:flex-row sm:justify-between sm:px-6 sm:text-left">
-          <span className="font-display text-lg font-semibold text-foreground">Marquee</span>
-          <p className="text-sm text-muted-foreground">Ticket booking for concerts, conferences, sports, and theatre.</p>
-          <div className="flex items-center gap-4 text-sm">
-            <Link to="/login" className="text-muted-foreground transition-colors hover:text-foreground">
-              Log in
-            </Link>
-            <Link to="/register" className="text-muted-foreground transition-colors hover:text-foreground">
-              Register
-            </Link>
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="grid grid-cols-2 gap-10 sm:grid-cols-4">
+            <div className="col-span-2 sm:col-span-1">
+              <span className="font-display text-lg font-semibold text-foreground">Marquee</span>
+              <p className="mt-2 max-w-[220px] text-sm text-muted-foreground">
+                Ticket booking for concerts, conferences, sports, and theatre.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-medium text-foreground">Get started</h3>
+              <ul className="mt-3 flex flex-col gap-2 text-sm">
+                <li>
+                  <Link to="/register" className="text-muted-foreground transition-colors hover:text-foreground">
+                    Register
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/login" className="text-muted-foreground transition-colors hover:text-foreground">
+                    Log in
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-medium text-foreground">Learn more</h3>
+              <ul className="mt-3 flex flex-col gap-2 text-sm">
+                <li>
+                  <a
+                    href="#what-you-can-do"
+                    className="text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    What you can do
+                  </a>
+                </li>
+                <li>
+                  <a href="#how-it-works" className="text-muted-foreground transition-colors hover:text-foreground">
+                    How it works
+                  </a>
+                </li>
+                <li>
+                  <a href="#questions" className="text-muted-foreground transition-colors hover:text-foreground">
+                    Questions
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-medium text-foreground">Categories</h3>
+              <ul className="mt-3 flex flex-col gap-2 text-sm text-muted-foreground">
+                <li>Concerts</li>
+                <li>Conferences</li>
+                <li>Sports</li>
+                <li>Theatre</li>
+              </ul>
+            </div>
           </div>
+
+          <div className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">© 2026 Marquee</div>
         </div>
       </footer>
     </div>
