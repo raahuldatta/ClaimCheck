@@ -82,9 +82,12 @@ prove the two servers work together. That was additionally verified with a
 live end-to-end curl script against the running `backend` dev server
 (register admin → create event → register user → list events → book 2
 tickets → view "my bookings") — see the commit history for the exact
-sequence. The Claude-in-Chrome browser extension was not connected during
-development, so interactive UI testing in an actual browser window was not
-performed by the AI assistant; the author should manually click through the
-golden paths (register → login → browse/search → book → cancel → admin CRUD)
-before considering this submission final, and capture the screenshots
-referenced in the README while doing so.
+sequence. Interactive UI testing in an actual browser window (via the
+Claude-in-Chrome extension) was later performed as well: register →
+login → browse/search filters → open booking modal → confirm booking →
+view "My Bookings" → admin create-event flow, confirming all of the above
+also works end-to-end through the real UI, not just via curl. Screenshots
+from that session are in `docs/screenshots/` and embedded in the README.
+Cancel-booking and the full admin CRUD (edit/delete) weren't separately
+screenshotted — worth a manual click-through before considering this
+submission fully final.

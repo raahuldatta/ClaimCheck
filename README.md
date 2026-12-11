@@ -121,11 +121,16 @@ require the token's user to have the `ADMIN` role.
 
 ## Screenshots
 
-_[To be added: screenshots of the registration/login screens, the events
-dashboard with search filters, the booking modal, "My Bookings", and the
-admin event-management screen. The AI assistant that built this could not
-capture these itself — see the note in `TEST_REPORT.md` about the browser
-extension not being connected during this session.]_
+| | |
+|---|---|
+| **Login** | **Register** |
+| ![Login](docs/screenshots/login.jpg) | ![Register](docs/screenshots/register.jpg) |
+| **Events dashboard** | **Search filters** |
+| ![Events dashboard](docs/screenshots/events-dashboard.jpg) | ![Search filters](docs/screenshots/events-search.jpg) |
+| **Booking modal** | **My Bookings** |
+| ![Booking modal](docs/screenshots/booking-modal.jpg) | ![My Bookings](docs/screenshots/my-bookings.jpg) |
+| **Admin: manage events** | |
+| ![Admin events](docs/screenshots/admin-events.jpg) | |
 
 ## My AI Usage
 
