@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap');
+
+@theme {
+  --color-primary: #7c3aed;
+  --color-on-primary: #ffffff;
+  --color-secondary: #a78bfa;
+  --color-accent: #ea580c;
+  --color-on-accent: #ffffff;
+  --color-background: #faf5ff;
+  --color-foreground: #4c1d95;
+  --color-card: #ffffff;
+  --color-card-foreground: #4c1d95;
+  --color-muted: #eceef9;
+  --color-muted-foreground: #475569;
+  --color-border: #ddd6fe;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #7c3aed;
+
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Playfair Display', Georgia, serif;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  @theme {
+    --color-primary: #a78bfa;
+    --color-on-primary: #1e1033;
+    --color-secondary: #c4b5fd;
+    --color-accent: #fb923c;
+    --color-on-accent: #1e1033;
+    --color-background: #140e24;
+    --color-foreground: #ede9fe;
+    --color-card: #1f1736;
+    --color-card-foreground: #ede9fe;
+    --color-muted: #2a2244;
+    --color-muted-foreground: #b7afd6;
+    --color-border: #392c5c;
+    --color-destructive: #f87171;
+    --color-on-destructive: #1e1033;
+    --color-ring: #a78bfa;
+  }
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

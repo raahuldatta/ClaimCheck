@@ -1,0 +1,195 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import type { Event } from '../types';
+import { getErrorMessage } from '../lib/api';
+
+export interface EventFormValues {
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  dateTime: string;
+  price: number;
+  seatsAvailable: number;
+}
+
+interface EventFormModalProps {
+  initialEvent?: Event;
+  onClose: () => void;
+  onSubmit: (values: EventFormValues) => Promise<void>;
+}
+
+function toDateTimeLocal(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormModalProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const [values, setValues] = useState<EventFormValues>({
+    eventCode: initialEvent?.eventCode ?? '',
+    name: initialEvent?.name ?? '',
+    venue: initialEvent?.venue ?? '',
+    category: initialEvent?.category ?? 'concert',
+    dateTime: toDateTimeLocal(initialEvent?.dateTime),
+    price: initialEvent?.price ?? 0,
+    seatsAvailable: initialEvent?.seatsAvailable ?? 0,
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useGSAP(
+    () => {
+      gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power1.out' });
+      gsap.from('.event-form-modal', { opacity: 0, scale: 0.94, y: 12, duration: 0.3, ease: 'power2.out' });
+    },
+    { scope: overlayRef },
+  );
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        ...values,
+        dateTime: new Date(values.dateTime).toISOString(),
+      });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-8 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={initialEvent ? 'Edit event' : 'Create event'}
+      onClick={onClose}
+    >
+      <form
+        onSubmit={handleSubmit}
+        onClick={(e) => e.stopPropagation()}
+        className="event-form-modal w-full max-w-lg rounded-2xl bg-card p-6 shadow-xl sm:p-8"
+      >
+        <h2 className="font-display text-2xl font-bold text-card-foreground">
+          {initialEvent ? 'Edit event' : 'Create event'}
+        </h2>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+            Event code
+            <input
+              required
+              value={values.eventCode}
+              onChange={(e) => setValues((v) => ({ ...v, eventCode: e.target.value }))}
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+            Category
+            <select
+              value={values.category}
+              onChange={(e) => setValues((v) => ({ ...v, category: e.target.value }))}
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+            >
+              {['concert', 'conference', 'sports', 'theatre'].map((c) => (
+                <option key={c} value={c}>
+                  {c[0].toUpperCase() + c.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground sm:col-span-2">
+            Name
+            <input
+              required
+              value={values.name}
+              onChange={(e) => setValues((v) => ({ ...v, name: e.target.value }))}
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground sm:col-span-2">
+            Venue
+            <input
+              required
+              value={values.venue}
+              onChange={(e) => setValues((v) => ({ ...v, venue: e.target.value }))}
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+            Date & time
+            <input
+              required
+              type="datetime-local"
+              value={values.dateTime}
+              onChange={(e) => setValues((v) => ({ ...v, dateTime: e.target.value }))}
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+            Price ($)
+            <input
+              required
+              type="number"
+              min={0}
+              step="0.01"
+              value={values.price}
+              onChange={(e) => setValues((v) => ({ ...v, price: Number(e.target.value) }))}
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+            Seats available
+            <input
+              required
+              type="number"
+              min={0}
+              step="1"
+              value={values.seatsAvailable}
+              onChange={(e) => setValues((v) => ({ ...v, seatsAvailable: Number(e.target.value) }))}
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+            />
+          </label>
+        </div>
+
+        {error && (
+          <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer rounded-lg px-4 py-2 font-medium text-foreground hover:bg-muted"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="cursor-pointer rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSubmitting ? 'Saving…' : initialEvent ? 'Save changes' : 'Create event'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
