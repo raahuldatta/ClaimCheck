@@ -37,3 +37,11 @@ export async function createBooking(userId: string, eventId: string, ticketsInpu
 
   return booking;
 }
+
+export async function getBookingsForUser(userId: string): Promise<Booking[]> {
+  return prisma.booking.findMany({
+    where: { userId },
+    include: { event: true },
+    orderBy: { bookedAt: 'desc' },
+  });
+}
