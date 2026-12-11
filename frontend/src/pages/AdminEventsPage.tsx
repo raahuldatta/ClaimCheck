@@ -97,7 +97,7 @@ export function AdminEventsPage() {
       {isLoading ? (
         <p className="mt-10 text-center text-muted-foreground">Loading events…</p>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-border bg-card shadow-md">
+        <div className="glass mt-6 overflow-x-auto rounded-2xl shadow-lg">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>

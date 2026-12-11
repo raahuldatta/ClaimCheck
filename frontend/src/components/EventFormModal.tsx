@@ -81,7 +81,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="event-form-modal w-full max-w-lg rounded-2xl bg-card p-6 shadow-xl sm:p-8"
+        className="event-form-modal glass-strong w-full max-w-lg rounded-2xl p-6 shadow-2xl sm:p-8"
       >
         <h2 className="font-display text-2xl font-bold text-card-foreground">
           {initialEvent ? 'Edit event' : 'Create event'}

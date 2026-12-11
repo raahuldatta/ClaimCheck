@@ -16,13 +16,13 @@ export function Navbar() {
   }
 
   return (
-    <header className="border-b border-border bg-card">
+    <header className="glass sticky top-0 z-40">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <NavLink to="/events" className="font-display text-xl font-bold text-primary">
-          TicketHub
+        <NavLink to="/" className="font-display text-xl font-bold text-primary">
+          Marquee
         </NavLink>
 
-        {user && (
+        {user ? (
           <div className="flex items-center gap-1 sm:gap-2">
             <NavLink to="/events" className={linkClass}>
               Events
@@ -43,6 +43,18 @@ export function Navbar() {
             >
               Log out
             </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 sm:gap-3">
+            <NavLink to="/login" className={linkClass}>
+              Log in
+            </NavLink>
+            <NavLink
+              to="/register"
+              className="cursor-pointer rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent shadow-md transition-opacity hover:opacity-90"
+            >
+              Register
+            </NavLink>
           </div>
         )}
       </nav>

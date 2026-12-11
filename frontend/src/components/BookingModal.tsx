@@ -65,7 +65,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-card p-6 shadow-xl sm:p-8"
+        className="glass-strong w-full max-w-md rounded-2xl p-6 shadow-2xl sm:p-8"
       >
         <h2 className="font-display text-2xl font-bold text-card-foreground">{event.name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">

@@ -7,13 +7,13 @@
   --color-secondary: #a78bfa;
   --color-accent: #ea580c;
   --color-on-accent: #1e1033;
-  --color-background: #faf5ff;
-  --color-foreground: #4c1d95;
+  --color-background: #f2ecff;
+  --color-foreground: #1e1033;
   --color-card: #ffffff;
-  --color-card-foreground: #4c1d95;
-  --color-muted: #eceef9;
-  --color-muted-foreground: #475569;
-  --color-border: #ddd6fe;
+  --color-card-foreground: #1e1033;
+  --color-muted: #ffffff;
+  --color-muted-foreground: #413a57;
+  --color-border: rgba(255, 255, 255, 0.6);
   --color-destructive: #dc2626;
   --color-on-destructive: #ffffff;
   --color-ring: #7c3aed;
@@ -24,6 +24,13 @@
 
 :root {
   color-scheme: light dark;
+  /* Glassmorphism tokens (ui-ux-pro-max: backdrop-blur 10-20px, translucent
+     white 15-30%, subtle light border). Opacity is tuned higher than the
+     trendiest extreme specifically so body text over the glass still clears
+     4.5:1 contrast against the vibrant gradient behind it. */
+  --glass-bg: rgba(255, 255, 255, 0.6);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-blur: 18px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,23 +40,55 @@
     --color-secondary: #c4b5fd;
     --color-accent: #fb923c;
     --color-on-accent: #1e1033;
-    --color-background: #140e24;
-    --color-foreground: #ede9fe;
+    --color-background: #0f0a1f;
+    --color-foreground: #f3eeff;
     --color-card: #1f1736;
-    --color-card-foreground: #ede9fe;
+    --color-card-foreground: #f3eeff;
     --color-muted: #2a2244;
-    --color-muted-foreground: #b7afd6;
-    --color-border: #392c5c;
+    --color-muted-foreground: #c3b9e0;
+    --color-border: rgba(255, 255, 255, 0.16);
     --color-destructive: #f87171;
     --color-on-destructive: #1e1033;
     --color-ring: #a78bfa;
   }
+
+  :root {
+    --glass-bg: rgba(36, 26, 61, 0.55);
+    --glass-bg-strong: rgba(30, 22, 51, 0.82);
+  }
 }
 
 body {
-  background: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
+  min-height: 100vh;
+  /* Vibrant gradient mesh so the glass panels have something colorful to
+     blur - flat backgrounds make glassmorphism invisible. */
+  background-color: var(--color-background);
+  background-image:
+    radial-gradient(circle at 10% 10%, color-mix(in srgb, var(--color-primary) 40%, transparent) 0%, transparent 45%),
+    radial-gradient(circle at 90% 20%, color-mix(in srgb, var(--color-accent) 36%, transparent) 0%, transparent 42%),
+    radial-gradient(circle at 25% 85%, color-mix(in srgb, var(--color-secondary) 40%, transparent) 0%, transparent 45%),
+    radial-gradient(circle at 85% 90%, color-mix(in srgb, var(--color-primary) 30%, transparent) 0%, transparent 40%);
+  background-attachment: fixed;
+  background-size: 140% 140%;
+}
+
+/* Reusable glass-panel surface: Navbar, EventCard, filter bar, admin table. */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--color-border);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+
+/* Higher-opacity variant for content that must stay very legible: modals
+   and the login/register auth card. */
+.glass-strong {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--color-border);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
 }
 
 @media (prefers-reduced-motion: reduce) {

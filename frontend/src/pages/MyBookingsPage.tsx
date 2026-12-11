@@ -63,7 +63,7 @@ export function MyBookingsPage() {
             return (
               <li
                 key={booking.id}
-                className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-md sm:flex-row sm:items-center sm:justify-between"
+                className="glass flex flex-col gap-3 rounded-2xl p-5 shadow-lg sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <p className="font-display text-lg font-bold text-card-foreground">{booking.event.name}</p>

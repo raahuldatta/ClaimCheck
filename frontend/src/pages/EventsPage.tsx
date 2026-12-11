@@ -80,7 +80,7 @@ export function EventsPage() {
       <h1 className="font-display text-3xl font-bold text-foreground">Upcoming Events</h1>
       <p className="mt-1 text-muted-foreground">Find your next concert, conference, game, or show.</p>
 
-      <form onSubmit={handleFilterSubmit} className="mt-6 grid grid-cols-2 gap-3 rounded-2xl bg-card p-4 shadow-md sm:grid-cols-3 lg:grid-cols-6">
+      <form onSubmit={handleFilterSubmit} className="glass mt-6 grid grid-cols-2 gap-3 rounded-2xl p-4 shadow-lg sm:grid-cols-3 lg:grid-cols-6">
         <input
           type="text"
           placeholder="Name"

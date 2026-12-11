@@ -19,7 +19,7 @@ export function EventCard({ event, onBook }: EventCardProps) {
   const bookingDisabled = hasStarted || isSoldOut;
 
   return (
-    <article className="event-card flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg">
+    <article className="event-card glass flex flex-col gap-3 rounded-2xl p-5 shadow-lg transition-all hover:-translate-y-1 hover:shadow-xl">
       <div className="flex items-start justify-between gap-2">
         <span className="rounded-full bg-secondary/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
           {CATEGORY_LABELS[event.category] ?? event.category}
