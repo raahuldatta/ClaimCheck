@@ -8,8 +8,11 @@ conference, game, or show — which covers every category this app books.
 
 - **Backend**: Node.js + TypeScript + Express 5, Prisma ORM over SQLite,
   JWT authentication, built test-first with Jest + Supertest.
-- **Frontend**: React + TypeScript (Vite), Tailwind CSS v4, GSAP for motion,
-  React Router.
+- **Frontend**: React + TypeScript (Vite), Tailwind CSS v4, React Router.
+  Motion is split by what each library does best: GSAP (`useGSAP`) for the
+  card stagger and modal enter/exit animations, framer-motion for React
+  Router page transitions and the Navbar's sliding active-tab indicator
+  (a shared-layout animation GSAP doesn't do as naturally).
 
 ## Why these choices
 

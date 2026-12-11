@@ -1,10 +1,30 @@
 import { NavLink, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-    isActive ? 'bg-primary text-on-primary' : 'text-foreground hover:bg-muted'
-  }`;
+function NavTab({ to, children }: { to: string; children: string }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `relative rounded-md px-3 py-2 text-sm font-medium transition-colors ${isActive ? '' : 'hover:bg-muted'}`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && (
+            <motion.span
+              layoutId="nav-active-pill"
+              className="absolute inset-0 rounded-md bg-primary"
+              transition={{ duration: 0.2 }}
+            />
+          )}
+          <span className={`relative z-10 ${isActive ? 'text-on-primary' : 'text-foreground'}`}>{children}</span>
+        </>
+      )}
+    </NavLink>
+  );
+}
 
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -24,17 +44,9 @@ export function Navbar() {
 
         {user ? (
           <div className="flex items-center gap-1 sm:gap-2">
-            <NavLink to="/events" className={linkClass}>
-              Events
-            </NavLink>
-            <NavLink to="/my-bookings" className={linkClass}>
-              My Bookings
-            </NavLink>
-            {user.role === 'ADMIN' && (
-              <NavLink to="/admin" className={linkClass}>
-                Admin
-              </NavLink>
-            )}
+            <NavTab to="/events">Events</NavTab>
+            <NavTab to="/my-bookings">My Bookings</NavTab>
+            {user.role === 'ADMIN' && <NavTab to="/admin">Admin</NavTab>}
             <span className="hidden px-2 text-sm text-muted-foreground sm:inline">{user.email}</span>
             <button
               type="button"
@@ -46,7 +58,10 @@ export function Navbar() {
           </div>
         ) : (
           <div className="flex items-center gap-2 sm:gap-3">
-            <NavLink to="/login" className={linkClass}>
+            <NavLink
+              to="/login"
+              className="rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
               Log in
             </NavLink>
             <NavLink
