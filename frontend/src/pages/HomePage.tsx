@@ -2,10 +2,13 @@ import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Search, Zap, Undo2, Settings2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import LightTunnel from '../components/LightTunnel';
 import { formatCurrency } from '../lib/eventHelpers';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const CAPABILITIES = [
   {
@@ -86,7 +89,7 @@ const PREVIEW_EVENTS = [
 
 export function HomePage() {
   const { user } = useAuth();
-  const heroRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
@@ -97,14 +100,37 @@ export function HomePage() {
           { opacity: 0, y: 10 },
           { opacity: 1, y: 0, duration: 0.4, stagger: 0.06, ease: 'power2.out' },
         );
+
+        // Section headings and footer columns: a plain fade-up as each scrolls into view.
+        ScrollTrigger.batch('.reveal-up', {
+          start: 'top 85%',
+          once: true,
+          onEnter: (elements) => gsap.to(elements, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }),
+        });
+
+        // Capability, step, and FAQ cards: the same fade-up, staggered within each section's batch.
+        ScrollTrigger.batch('.reveal-item', {
+          start: 'top 88%',
+          once: true,
+          onEnter: (elements) =>
+            gsap.to(elements, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power2.out' }),
+        });
+
+        // The accent rule under each step number, drawn in just after its step card lands.
+        ScrollTrigger.batch('.step-rule', {
+          start: 'top 88%',
+          once: true,
+          onEnter: (elements) =>
+            gsap.to(elements, { scaleX: 1, duration: 0.5, stagger: 0.08, delay: 0.2, ease: 'power2.out' }),
+        });
       });
       return () => mm.revert();
     },
-    { scope: heroRef },
+    { scope: pageRef },
   );
 
   return (
-    <div className="relative">
+    <div ref={pageRef} className="relative">
       {/* Fixed, not absolute: this is the background for the whole page,
           not just the hero - it stays put and covers the full viewport
           regardless of scroll position or total page height. */}
@@ -131,7 +157,7 @@ export function HomePage() {
 
       <section className="relative overflow-hidden py-16 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div ref={heroRef} className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div>
               <h1 className="hero-in font-display text-5xl font-semibold leading-[1.05] text-foreground">
                 Book tickets for the events worth marking on the calendar.
@@ -198,11 +224,13 @@ export function HomePage() {
       </section>
 
       <section id="what-you-can-do" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <h2 className="font-display text-2xl font-semibold text-foreground">What you can do</h2>
-        <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
+        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">What you can do</h2>
+        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2">
           {CAPABILITIES.map((item) => (
-            <div key={item.label} className="flex gap-3">
-              <item.icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
+            <div key={item.label} className="reveal-item surface group flex gap-4 rounded-xl p-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors duration-300 group-hover:bg-accent/15 group-hover:text-accent-ink">
+                <item.icon className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              </span>
               <div>
                 <h3 className="font-medium text-foreground">{item.label}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
@@ -213,11 +241,12 @@ export function HomePage() {
       </section>
 
       <section id="how-it-works" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <h2 className="font-display text-2xl font-semibold text-foreground">How it works</h2>
+        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">How it works</h2>
         <div className="mt-8 grid grid-cols-1 gap-10 sm:grid-cols-3">
           {STEPS.map((step) => (
-            <div key={step.number}>
+            <div key={step.number} className="reveal-item">
               <span className="font-display text-3xl font-semibold text-accent-ink">{step.number}</span>
+              <div className="step-rule" />
               <h3 className="mt-3 font-medium text-foreground">{step.title}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{step.description}</p>
             </div>
@@ -226,10 +255,10 @@ export function HomePage() {
       </section>
 
       <section id="questions" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <h2 className="font-display text-2xl font-semibold text-foreground">Questions</h2>
-        <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
+        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">Questions</h2>
+        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2">
           {FAQS.map((faq) => (
-            <div key={faq.question}>
+            <div key={faq.question} className="reveal-item surface rounded-xl p-5">
               <h3 className="font-medium text-foreground">{faq.question}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{faq.answer}</p>
             </div>
@@ -239,7 +268,7 @@ export function HomePage() {
 
       <footer className="relative border-t border-border">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="grid grid-cols-2 gap-10 sm:grid-cols-4">
+          <div className="reveal-up grid grid-cols-2 gap-10 sm:grid-cols-4">
             <div className="col-span-2 sm:col-span-1">
               <span className="font-display text-lg font-semibold text-foreground">Marquee</span>
               <p className="mt-2 max-w-[220px] text-sm text-muted-foreground">

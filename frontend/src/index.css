@@ -143,3 +143,32 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Scroll-reveal starting state for homepage sections below the hero. Gated
+   behind the same reduced-motion check as the ScrollTrigger batches that
+   animate these in (HomePage.tsx) - a reduced-motion user never has JS
+   skip the reveal and leave the element stuck invisible. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-up,
+  .reveal-item {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+/* How-it-works: a short accent rule drawn in under each step number,
+   the one other place this pass uses the ember accent, and only on
+   scroll-in, not as a permanent block of color. */
+.step-rule {
+  margin-top: 0.75rem;
+  height: 2px;
+  width: 28px;
+  background: var(--color-accent);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .step-rule {
+    transform: scaleX(0);
+  }
+}
