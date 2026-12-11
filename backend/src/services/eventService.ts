@@ -1,7 +1,9 @@
-import { Event } from '@prisma/client';
+import { Event, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
 import { requirePositiveInteger } from '../utils/validation';
+
+const PRISMA_FOREIGN_KEY_CONSTRAINT = 'P2003';
 
 export interface CreateEventInput {
   eventCode: unknown;
@@ -111,7 +113,15 @@ export async function deleteEvent(id: string): Promise<void> {
   if (!existing) {
     throw new NotFoundError('Event not found');
   }
-  await prisma.event.delete({ where: { id } });
+
+  try {
+    await prisma.event.delete({ where: { id } });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === PRISMA_FOREIGN_KEY_CONSTRAINT) {
+      throw new ConflictError('This event has existing bookings and cannot be deleted');
+    }
+    throw err;
+  }
 }
 
 export async function addSeats(id: string, seats: unknown): Promise<Event> {
@@ -138,16 +148,32 @@ export interface EventSearchFilters {
   maxPrice?: string;
 }
 
+function parseDateParam(value: string, field: string): Date {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new ValidationError(`${field} must be a valid ISO date-time string`);
+  }
+  return date;
+}
+
+function parseNumberParam(value: string, field: string): number {
+  const num = Number(value);
+  if (Number.isNaN(num)) {
+    throw new ValidationError(`${field} must be a number`);
+  }
+  return num;
+}
+
 export async function searchEvents(filters: EventSearchFilters): Promise<Event[]> {
   const { name, venue, category, dateFrom, dateTo, minPrice, maxPrice } = filters;
 
   const dateTime: { gte?: Date; lte?: Date } = {};
-  if (dateFrom) dateTime.gte = new Date(dateFrom);
-  if (dateTo) dateTime.lte = new Date(dateTo);
+  if (dateFrom) dateTime.gte = parseDateParam(dateFrom, 'dateFrom');
+  if (dateTo) dateTime.lte = parseDateParam(dateTo, 'dateTo');
 
   const price: { gte?: number; lte?: number } = {};
-  if (minPrice !== undefined) price.gte = Number(minPrice);
-  if (maxPrice !== undefined) price.lte = Number(maxPrice);
+  if (minPrice !== undefined) price.gte = parseNumberParam(minPrice, 'minPrice');
+  if (maxPrice !== undefined) price.lte = parseNumberParam(maxPrice, 'maxPrice');
 
   return prisma.event.findMany({
     where: {
