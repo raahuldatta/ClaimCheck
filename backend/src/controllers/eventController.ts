@@ -15,3 +15,8 @@ export async function searchEventsHandler(req: Request, res: Response): Promise<
   const events = await eventService.searchEvents(req.query as eventService.EventSearchFilters);
   res.status(200).json(events);
 }
+
+export async function updateEventHandler(req: Request, res: Response): Promise<void> {
+  const event = await eventService.updateEvent(req.params.id as string, req.body);
+  res.status(200).json(event);
+}

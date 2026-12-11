@@ -1,6 +1,6 @@
 import { Event } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { ConflictError, ValidationError } from '../utils/errors';
+import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
 
 export interface CreateEventInput {
   eventCode: unknown;
@@ -66,6 +66,43 @@ export async function listUpcomingEvents(): Promise<Event[]> {
     where: { dateTime: { gt: new Date() } },
     orderBy: { dateTime: 'asc' },
   });
+}
+
+export interface UpdateEventInput {
+  eventCode?: unknown;
+  name?: unknown;
+  venue?: unknown;
+  category?: unknown;
+  dateTime?: unknown;
+  price?: unknown;
+  seatsAvailable?: unknown;
+}
+
+export async function updateEvent(id: string, input: UpdateEventInput): Promise<Event> {
+  const existing = await prisma.event.findUnique({ where: { id } });
+  if (!existing) {
+    throw new NotFoundError('Event not found');
+  }
+
+  const data: Record<string, string | number | Date> = {};
+  if (input.eventCode !== undefined) data.eventCode = requireNonEmptyString(input.eventCode, 'eventCode');
+  if (input.name !== undefined) data.name = requireNonEmptyString(input.name, 'name');
+  if (input.venue !== undefined) data.venue = requireNonEmptyString(input.venue, 'venue');
+  if (input.category !== undefined) data.category = requireNonEmptyString(input.category, 'category');
+  if (input.dateTime !== undefined) data.dateTime = requireValidDate(input.dateTime, 'dateTime');
+  if (input.price !== undefined) data.price = requireNonNegativeNumber(input.price, 'price');
+  if (input.seatsAvailable !== undefined) {
+    data.seatsAvailable = requireNonNegativeInteger(input.seatsAvailable, 'seatsAvailable');
+  }
+
+  if (typeof data.eventCode === 'string') {
+    const conflict = await prisma.event.findUnique({ where: { eventCode: data.eventCode } });
+    if (conflict && conflict.id !== id) {
+      throw new ConflictError(`An event with event code "${data.eventCode}" already exists`);
+    }
+  }
+
+  return prisma.event.update({ where: { id }, data });
 }
 
 export interface EventSearchFilters {
