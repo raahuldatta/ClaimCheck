@@ -67,3 +67,36 @@ export async function listUpcomingEvents(): Promise<Event[]> {
     orderBy: { dateTime: 'asc' },
   });
 }
+
+export interface EventSearchFilters {
+  name?: string;
+  venue?: string;
+  category?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  minPrice?: string;
+  maxPrice?: string;
+}
+
+export async function searchEvents(filters: EventSearchFilters): Promise<Event[]> {
+  const { name, venue, category, dateFrom, dateTo, minPrice, maxPrice } = filters;
+
+  const dateTime: { gte?: Date; lte?: Date } = {};
+  if (dateFrom) dateTime.gte = new Date(dateFrom);
+  if (dateTo) dateTime.lte = new Date(dateTo);
+
+  const price: { gte?: number; lte?: number } = {};
+  if (minPrice !== undefined) price.gte = Number(minPrice);
+  if (maxPrice !== undefined) price.lte = Number(maxPrice);
+
+  return prisma.event.findMany({
+    where: {
+      ...(name && { name: { contains: name } }),
+      ...(venue && { venue: { contains: venue } }),
+      ...(category && { category: { contains: category } }),
+      ...(Object.keys(dateTime).length > 0 && { dateTime }),
+      ...(Object.keys(price).length > 0 && { price }),
+    },
+    orderBy: { dateTime: 'asc' },
+  });
+}

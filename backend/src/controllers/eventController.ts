@@ -10,3 +10,8 @@ export async function listEventsHandler(_req: Request, res: Response): Promise<v
   const events = await eventService.listUpcomingEvents();
   res.status(200).json(events);
 }
+
+export async function searchEventsHandler(req: Request, res: Response): Promise<void> {
+  const events = await eventService.searchEvents(req.query as eventService.EventSearchFilters);
+  res.status(200).json(events);
+}
