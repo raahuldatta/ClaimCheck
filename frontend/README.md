@@ -1,32 +1,27 @@
-# React + TypeScript + Vite
+# Frontend — Event Ticket Booking System
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript SPA built with Vite, Tailwind CSS v4, and GSAP. See the
+[root README](../README.md) for the full project explanation, setup
+instructions for both apps together, and the API contract this talks to.
 
-Currently, two official plugins are available:
+## Quick start
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+cp .env.example .env   # points at http://localhost:4000/api by default
+npm run dev
+npm test                # Vitest + React Testing Library
+npm run build           # production build (tsc -b && vite build)
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Structure
+
+```
+src/
+  context/AuthContext.tsx   Login/register/logout, persists session to localStorage
+  components/               ProtectedRoute/AdminRoute guards, EventCard, BookingModal, EventFormModal, Navbar
+  pages/                    LoginPage, RegisterPage, EventsPage, MyBookingsPage, AdminEventsPage
+  lib/api.ts                Axios instance + auth header injection + error-message helper
+  types/                    Shared TS types mirroring the backend's API shapes
+design-system/               Persisted design system (palette, typography, motion) from the ui-ux-pro-max skill
+```
