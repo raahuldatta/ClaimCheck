@@ -33,6 +33,7 @@
      as plain text on a light card, verified by computing contrast
      directly rather than assuming the fill color works as ink too. */
   --color-accent-ink: #9a3412;
+  --color-vignette: rgba(255, 255, 255, 0.55);
 
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Playfair Display', Georgia, serif;
@@ -59,6 +60,7 @@
     /* The dark-mode accent already clears 7.6:1 as plain text on the dark
        card, so it doubles as its own ink shade - no separate value needed. */
     --color-accent-ink: #fb923c;
+    --color-vignette: rgba(239, 233, 222, 0.06);
     --color-destructive: #f87171;
     --color-on-destructive: #161513;
     --color-ring: #fb923c;
@@ -69,6 +71,12 @@ body {
   background: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
+  /* A monochromatic vignette, not a hue-to-hue wash: same color as the
+     page, just slightly lighter at the center. Gives the page some depth
+     instead of reading as one flat fill, without reintroducing the kind
+     of multi-color blob this project's unslop pass removed. */
+  background-image: radial-gradient(ellipse 1200px 800px at 50% -10%, var(--color-vignette), transparent 70%);
+  background-attachment: fixed;
 }
 
 /* Quiet raised surface: a plain card one step up from the page, a hairline
@@ -92,12 +100,37 @@ body {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
-/* Same surface, used for modals and the auth card - no visual difference
-   beyond a slightly deeper shadow, since it floats above the page. */
+/* Same surface, used for modals, the auth card, and the hero product
+   preview - a deeper shadow and a top highlight (depth from surface
+   steps and hairlines, per the warm-ramp token guidance, not a glow)
+   since this is the one element per screen allowed to feel raised. */
 .surface-strong {
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  .surface-strong {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 12px 32px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* The signature detail: a strip of small marquee bulbs, the one motif
+   that only this product would have. Used once, at the top edge of the
+   hero product preview - not repeated elsewhere. Plain CSS dots, not an
+   image or an icon font. */
+.marquee-lights {
+  height: 6px;
+  background-image: radial-gradient(circle, var(--color-accent) 1.75px, transparent 2px);
+  background-size: 18px 100%;
+  background-position: top center;
+  background-repeat: repeat-x;
+  opacity: 0.8;
 }
 
 @media (prefers-reduced-motion: reduce) {

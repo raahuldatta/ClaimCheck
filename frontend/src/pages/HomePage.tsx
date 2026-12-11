@@ -2,22 +2,27 @@ import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { Search, Zap, Undo2, Settings2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const CAPABILITIES = [
   {
+    icon: Search,
     label: 'Search and filter',
     description: 'By name, venue, category, date range, or price.',
   },
   {
+    icon: Zap,
     label: 'Book instantly',
     description: 'Pick a quantity, confirm, and seats update right away.',
   },
   {
+    icon: Undo2,
     label: 'Cancel before it starts',
     description: 'Change your mind and get your seats back, no questions asked.',
   },
   {
+    icon: Settings2,
     label: 'Run it as an organizer',
     description: 'Create events, edit details, and add seats from one place.',
   },
@@ -101,6 +106,7 @@ export function HomePage() {
         </div>
 
         <div className="hero-in surface-strong overflow-hidden rounded-2xl">
+          <div className="marquee-lights" aria-hidden="true" />
           <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
             <span className="font-mono text-xs text-muted-foreground">marquee.app/events</span>
           </div>
@@ -128,9 +134,12 @@ export function HomePage() {
 
       <div className="mt-24 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
         {CAPABILITIES.map((item) => (
-          <div key={item.label}>
-            <h2 className="font-medium text-foreground">{item.label}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+          <div key={item.label} className="flex gap-3">
+            <item.icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
+            <div>
+              <h2 className="font-medium text-foreground">{item.label}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+            </div>
           </div>
         ))}
       </div>
