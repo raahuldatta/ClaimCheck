@@ -5,6 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "migrate": "prisma migrate deploy",
     "build": "tsc",
     "start": "node dist/server.js",
     "pretest": "DATABASE_URL=\"file:./test.db\" npx prisma migrate deploy",
