@@ -53,13 +53,11 @@ export function HomePage() {
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from('.hero-in', {
-          opacity: 0,
-          y: 10,
-          duration: 0.4,
-          stagger: 0.06,
-          ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        });
+        gsap.fromTo(
+          '.hero-in',
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.4, stagger: 0.06, ease: 'power2.out' },
+        );
       });
       return () => mm.revert();
     },

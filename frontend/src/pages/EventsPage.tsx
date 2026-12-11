@@ -43,13 +43,22 @@ export function EventsPage() {
       if (events.length === 0) return undefined;
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from('.event-card', {
-          opacity: 0,
-          y: 10,
-          duration: 0.4,
-          stagger: { each: 0.05, from: 'start' },
-          ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        });
+        // fromTo (not from) so the end state is explicit - under React
+        // StrictMode's dev-mode double-invoke, a `from()` tween re-created
+        // mid-flight reads the element's *current* (still mid-tween)
+        // opacity as its implicit target, which can strand cards at a
+        // partial opacity forever instead of settling at 1.
+        gsap.fromTo(
+          '.event-card',
+          { opacity: 0, y: 10 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.4,
+            stagger: { each: 0.05, from: 'start' },
+            ease: 'power2.out',
+          },
+        );
       });
       return () => mm.revert();
     },

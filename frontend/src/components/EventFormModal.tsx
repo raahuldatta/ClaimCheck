@@ -45,8 +45,12 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-        gsap.from('.event-form-modal', { opacity: 0, scale: 0.94, y: 12, duration: 0.3, ease: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        gsap.fromTo(overlayRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' });
+        gsap.fromTo(
+          '.event-form-modal',
+          { opacity: 0, scale: 0.94, y: 12 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: 'power2.out' },
+        );
       });
       return () => mm.revert();
     },
