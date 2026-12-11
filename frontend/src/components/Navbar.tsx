@@ -39,7 +39,7 @@ export function Navbar() {
     <header className="surface sticky top-0 z-40">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <NavLink to="/" className="font-display text-lg font-semibold text-foreground">
-          Marquee
+          ClaimCheck
         </NavLink>
 
         {user ? (

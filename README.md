@@ -1,10 +1,10 @@
-# Marquee — Event Ticket Booking System
+# ClaimCheck — Event Ticket Booking System
 
-**Marquee** is a full-stack event ticket booking system built as a TDD kata:
-register/login, browse and search events, book and cancel tickets, and (as
-an admin) manage events and seat inventory. The name comes from the lit
-sign outside a venue announcing whatever's the headline event — concert,
-conference, game, or show — which covers every category this app books.
+**ClaimCheck** is a full-stack event ticket booking system built as a TDD
+kata: register/login, browse and search events, book and cancel tickets, and
+(as an admin) manage events and seat inventory. The name comes from the stub
+you're handed to redeem something held for you — a coat check, a claim
+check — which is exactly what a booking confirmation is.
 
 - **Backend**: Node.js + TypeScript + Express 5, Prisma ORM over SQLite,
   JWT authentication, built test-first with Jest + Supertest.

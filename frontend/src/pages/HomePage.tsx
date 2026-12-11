@@ -65,7 +65,7 @@ const FAQS = [
     answer: 'Choose "Organizer" when you register to create events, update their details, and add seats - there\'s no separate approval step.',
   },
   {
-    question: 'What kinds of events are on Marquee?',
+    question: 'What kinds of events are on ClaimCheck?',
     answer: 'Concerts, conferences, sports, and theatre - anything an organizer lists through the same event form.',
   },
 ];
@@ -163,7 +163,7 @@ export function HomePage() {
                 Book tickets for the events worth marking on the calendar.
               </h1>
               <p className="hero-in mt-6 max-w-md text-lg text-muted-foreground">
-                Marquee covers concerts, conferences, sports, and theatre. Browse what's on, book your seats, or
+                ClaimCheck covers concerts, conferences, sports, and theatre. Browse what's on, book your seats, or
                 manage the show if you're the one running it.
               </p>
 
@@ -197,7 +197,7 @@ export function HomePage() {
             <div className="hero-in surface-strong overflow-hidden rounded-2xl">
               <div className="marquee-lights" aria-hidden="true" />
               <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
-                <span className="font-mono text-xs text-muted-foreground">marquee.app/events</span>
+                <span className="font-mono text-xs text-muted-foreground">claimcheck.app/events</span>
               </div>
               <div className="flex flex-col gap-3 p-4">
                 {PREVIEW_EVENTS.map((event) => (
@@ -270,7 +270,7 @@ export function HomePage() {
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="reveal-up grid grid-cols-2 gap-10 sm:grid-cols-4">
             <div className="col-span-2 sm:col-span-1">
-              <span className="font-display text-lg font-semibold text-foreground">Marquee</span>
+              <span className="font-display text-lg font-semibold text-foreground">ClaimCheck</span>
               <p className="mt-2 max-w-[220px] text-sm text-muted-foreground">
                 Ticket booking for concerts, conferences, sports, and theatre.
               </p>
@@ -327,7 +327,7 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">© 2026 Marquee</div>
+          <div className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">© 2026 ClaimCheck</div>
         </div>
       </footer>
     </div>
