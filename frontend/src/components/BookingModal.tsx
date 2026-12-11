@@ -19,14 +19,20 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
 
   useGSAP(
     () => {
-      gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power1.out' });
-      gsap.from(modalRef.current, {
-        opacity: 0,
-        scale: 0.94,
-        y: 12,
-        duration: 0.3,
-        ease: 'power2.out',
+      // matchMedia skips the tween entirely under reduced-motion, so the
+      // overlay/modal just render at their final (visible) state instead.
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power1.out' });
+        gsap.from(modalRef.current, {
+          opacity: 0,
+          scale: 0.94,
+          y: 12,
+          duration: 0.3,
+          ease: 'power2.out',
+        });
       });
+      return () => mm.revert();
     },
     { scope: overlayRef },
   );
@@ -75,7 +81,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
               type="button"
               aria-label="Decrease tickets"
               onClick={() => setTickets((t) => clamp(t - 1))}
-              className="h-10 w-10 cursor-pointer rounded-lg border border-border text-lg font-semibold text-foreground hover:bg-muted"
+              className="h-10 w-10 cursor-pointer rounded-lg border border-border text-lg font-semibold text-foreground transition-colors hover:bg-muted"
             >
               −
             </button>
@@ -86,13 +92,13 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
               max={event.seatsAvailable}
               value={tickets}
               onChange={(e) => setTickets(clamp(Number(e.target.value) || 1))}
-              className="w-16 rounded-lg border border-border bg-card px-2 py-2 text-center text-base text-foreground"
+              className="w-16 rounded-lg border border-border bg-card px-2 py-2 text-center text-base text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
             <button
               type="button"
               aria-label="Increase tickets"
               onClick={() => setTickets((t) => clamp(t + 1))}
-              className="h-10 w-10 cursor-pointer rounded-lg border border-border text-lg font-semibold text-foreground hover:bg-muted"
+              className="h-10 w-10 cursor-pointer rounded-lg border border-border text-lg font-semibold text-foreground transition-colors hover:bg-muted"
             >
               +
             </button>
@@ -114,7 +120,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg px-4 py-2 font-medium text-foreground hover:bg-muted"
+            className="cursor-pointer rounded-lg px-4 py-2 font-medium text-foreground transition-colors hover:bg-muted"
           >
             Cancel
           </button>

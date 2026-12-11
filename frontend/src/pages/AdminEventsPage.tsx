@@ -85,7 +85,7 @@ export function AdminEventsPage() {
         <button
           type="button"
           onClick={openCreateModal}
-          className="cursor-pointer rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent hover:opacity-90"
+          className="cursor-pointer rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90"
         >
           + New event
         </button>
@@ -128,21 +128,21 @@ export function AdminEventsPage() {
                       <button
                         type="button"
                         onClick={() => openEditModal(event)}
-                        className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                        className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAddSeats(event)}
-                        className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                        className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
                         Add seats
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(event)}
-                        className="cursor-pointer rounded-md border border-destructive px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10"
+                        className="cursor-pointer rounded-md border border-destructive px-2 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
                       >
                         Delete
                       </button>

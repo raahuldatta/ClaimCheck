@@ -40,15 +40,19 @@ export function EventsPage() {
 
   useGSAP(
     () => {
-      if (events.length === 0) return;
-      gsap.from('.event-card', {
-        opacity: 0,
-        scale: 0.92,
-        y: 16,
-        duration: 0.4,
-        stagger: { each: 0.06, from: 'start' },
-        ease: 'back.out(1.4)',
+      if (events.length === 0) return undefined;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.event-card', {
+          opacity: 0,
+          scale: 0.92,
+          y: 16,
+          duration: 0.4,
+          stagger: { each: 0.06, from: 'start' },
+          ease: 'back.out(1.4)',
+        });
       });
+      return () => mm.revert();
     },
     { scope: gridRef, dependencies: [events] },
   );
@@ -94,7 +98,7 @@ export function EventsPage() {
         <select
           value={filters.category ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value || undefined }))}
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+          className="cursor-pointer rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
         >
           <option value="">All categories</option>
           {CATEGORIES.map((c) => (
@@ -120,14 +124,14 @@ export function EventsPage() {
         <div className="col-span-2 flex gap-2 sm:col-span-1 lg:col-span-1">
           <button
             type="submit"
-            className="w-full cursor-pointer rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-on-primary hover:opacity-90"
+            className="w-full cursor-pointer rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
           >
             Search
           </button>
           <button
             type="button"
             onClick={handleFilterReset}
-            className="cursor-pointer rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+            className="cursor-pointer rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             Reset
           </button>

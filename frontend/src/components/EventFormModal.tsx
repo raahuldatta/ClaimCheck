@@ -43,8 +43,12 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
 
   useGSAP(
     () => {
-      gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power1.out' });
-      gsap.from('.event-form-modal', { opacity: 0, scale: 0.94, y: 12, duration: 0.3, ease: 'power2.out' });
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power1.out' });
+        gsap.from('.event-form-modal', { opacity: 0, scale: 0.94, y: 12, duration: 0.3, ease: 'power2.out' });
+      });
+      return () => mm.revert();
     },
     { scope: overlayRef },
   );
@@ -90,7 +94,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               required
               value={values.eventCode}
               onChange={(e) => setValues((v) => ({ ...v, eventCode: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -99,7 +103,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
             <select
               value={values.category}
               onChange={(e) => setValues((v) => ({ ...v, category: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+              className="cursor-pointer rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             >
               {['concert', 'conference', 'sports', 'theatre'].map((c) => (
                 <option key={c} value={c}>
@@ -115,7 +119,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               required
               value={values.name}
               onChange={(e) => setValues((v) => ({ ...v, name: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -125,7 +129,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               required
               value={values.venue}
               onChange={(e) => setValues((v) => ({ ...v, venue: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -136,7 +140,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               type="datetime-local"
               value={values.dateTime}
               onChange={(e) => setValues((v) => ({ ...v, dateTime: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -149,7 +153,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               step="0.01"
               value={values.price}
               onChange={(e) => setValues((v) => ({ ...v, price: Number(e.target.value) }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -162,7 +166,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               step="1"
               value={values.seatsAvailable}
               onChange={(e) => setValues((v) => ({ ...v, seatsAvailable: Number(e.target.value) }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground"
+              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
         </div>
@@ -177,7 +181,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg px-4 py-2 font-medium text-foreground hover:bg-muted"
+            className="cursor-pointer rounded-lg px-4 py-2 font-medium text-foreground transition-colors hover:bg-muted"
           >
             Cancel
           </button>
