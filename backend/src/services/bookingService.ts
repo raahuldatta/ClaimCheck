@@ -1,0 +1,39 @@
+import { Booking, BookingStatus } from '@prisma/client';
+import { prisma } from '../lib/prisma';
+import { NotFoundError, ValidationError } from '../utils/errors';
+import { requirePositiveInteger } from '../utils/validation';
+
+export async function createBooking(userId: string, eventId: string, ticketsInput: unknown): Promise<Booking> {
+  const tickets = requirePositiveInteger(ticketsInput, 'tickets');
+
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event) {
+    throw new NotFoundError('Event not found');
+  }
+
+  if (event.dateTime.getTime() <= Date.now()) {
+    throw new ValidationError('This event has already started and can no longer be booked');
+  }
+
+  if (tickets > event.seatsAvailable) {
+    throw new ValidationError(`Only ${event.seatsAvailable} seat(s) available`);
+  }
+
+  const [, booking] = await prisma.$transaction([
+    prisma.event.update({
+      where: { id: eventId },
+      data: { seatsAvailable: event.seatsAvailable - tickets },
+    }),
+    prisma.booking.create({
+      data: {
+        userId,
+        eventId,
+        tickets,
+        totalPrice: event.price * tickets,
+        status: BookingStatus.CONFIRMED,
+      },
+    }),
+  ]);
+
+  return booking;
+}

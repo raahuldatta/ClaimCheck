@@ -1,6 +1,7 @@
 import { Event } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
+import { requirePositiveInteger } from '../utils/validation';
 
 export interface CreateEventInput {
   eventCode: unknown;
@@ -40,13 +41,6 @@ function requireNonNegativeInteger(value: unknown, field: string): number {
     throw new ValidationError(`${field} must be a whole number`);
   }
   return num;
-}
-
-function requirePositiveInteger(value: unknown, field: string): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    throw new ValidationError(`${field} must be a whole number of at least 1`);
-  }
-  return value;
 }
 
 export async function createEvent(input: CreateEventInput): Promise<Event> {
