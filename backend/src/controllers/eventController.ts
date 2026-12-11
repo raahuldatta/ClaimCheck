@@ -20,3 +20,8 @@ export async function updateEventHandler(req: Request, res: Response): Promise<v
   const event = await eventService.updateEvent(req.params.id as string, req.body);
   res.status(200).json(event);
 }
+
+export async function deleteEventHandler(req: Request, res: Response): Promise<void> {
+  await eventService.deleteEvent(req.params.id as string);
+  res.status(204).send();
+}

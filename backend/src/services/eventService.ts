@@ -105,6 +105,14 @@ export async function updateEvent(id: string, input: UpdateEventInput): Promise<
   return prisma.event.update({ where: { id }, data });
 }
 
+export async function deleteEvent(id: string): Promise<void> {
+  const existing = await prisma.event.findUnique({ where: { id } });
+  if (!existing) {
+    throw new NotFoundError('Event not found');
+  }
+  await prisma.event.delete({ where: { id } });
+}
+
 export interface EventSearchFilters {
   name?: string;
   venue?: string;
