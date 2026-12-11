@@ -66,34 +66,33 @@ export function HomePage() {
   );
 
   return (
-    <div>
-      <section className="relative min-h-[620px] overflow-hidden">
-        <div className="absolute inset-0">
-          {/* The "venue marquee at night" world, made literal: a tunnel of
-              light in our ember accent, instead of the default white. Tuned
-              down from the defaults (brightness/glow/opacity) so it reads
-              as ambience behind the content, not a distraction. */}
-          <LightTunnel
-            cableColor="#fb923c"
-            pulseColor="#fb923c"
-            tunnelColor="#fb923c"
-            tunnelOpacity={0.12}
-            cableCount={40}
-            pulseDensity={0.35}
-            brightness={0.6}
-            glow={0.8}
-            opacity={0.85}
-            speed={0.08}
-            mouseInteraction
-            clickSurge
-          />
-        </div>
-        {/* Scrim: solid behind the text column, fading out toward the
-            preview panel, so the headline/body always clear 4.5:1 contrast
-            regardless of what the animation is doing underneath. */}
-        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/75 to-background/10" />
+    <div className="relative">
+      {/* Fixed, not absolute: this is the background for the whole page,
+          not just the hero - it stays put and covers the full viewport
+          regardless of scroll position or total page height. */}
+      <div className="fixed inset-0 -z-10">
+        <LightTunnel
+          cableColor="#fb923c"
+          pulseColor="#fb923c"
+          tunnelColor="#fb923c"
+          tunnelOpacity={0.12}
+          cableCount={40}
+          pulseDensity={0.35}
+          brightness={0.55}
+          glow={0.75}
+          opacity={0.85}
+          speed={0.08}
+          mouseInteraction
+          clickSurge
+        />
+      </div>
+      {/* A uniform scrim, not just behind the hero text: the capabilities
+          list below has no surface panel behind it either, so every
+          section needs the same contrast guarantee against the animation. */}
+      <div className="fixed inset-0 -z-10 bg-background/75" />
 
-        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+      <section className="relative overflow-hidden py-16 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div ref={heroRef} className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div>
               <h1 className="hero-in font-display text-5xl font-semibold leading-[1.05] text-foreground">
@@ -160,8 +159,8 @@ export function HomePage() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
-        <div className="mt-16 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
+      <div className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
+        <div className="grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
           {CAPABILITIES.map((item) => (
             <div key={item.label} className="flex gap-3">
               <item.icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
