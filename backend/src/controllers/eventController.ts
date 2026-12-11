@@ -5,3 +5,8 @@ export async function createEventHandler(req: Request, res: Response): Promise<v
   const event = await eventService.createEvent(req.body);
   res.status(201).json(event);
 }
+
+export async function listEventsHandler(_req: Request, res: Response): Promise<void> {
+  const events = await eventService.listUpcomingEvents();
+  res.status(200).json(events);
+}

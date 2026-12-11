@@ -60,3 +60,10 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
     data: { eventCode, name, venue, category, dateTime, price, seatsAvailable },
   });
 }
+
+export async function listUpcomingEvents(): Promise<Event[]> {
+  return prisma.event.findMany({
+    where: { dateTime: { gt: new Date() } },
+    orderBy: { dateTime: 'asc' },
+  });
+}
