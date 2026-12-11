@@ -8,6 +8,5 @@ build/
 coverage/
 backend/prisma/*.db
 backend/prisma/*.db-journal
-.env.test
 *.tsbuildinfo
 .vite/
