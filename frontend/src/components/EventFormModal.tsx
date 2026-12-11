@@ -45,8 +45,8 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power1.out' });
-        gsap.from('.event-form-modal', { opacity: 0, scale: 0.94, y: 12, duration: 0.3, ease: 'power2.out' });
+        gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        gsap.from('.event-form-modal', { opacity: 0, scale: 0.94, y: 12, duration: 0.3, ease: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       });
       return () => mm.revert();
     },
@@ -81,9 +81,9 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="event-form-modal glass-strong w-full max-w-lg rounded-2xl p-6 shadow-2xl sm:p-8"
+        className="event-form-modal surface-strong w-full max-w-lg rounded-2xl p-6 sm:p-8"
       >
-        <h2 className="font-display text-2xl font-bold text-card-foreground">
+        <h2 className="font-display text-2xl font-semibold text-card-foreground">
           {initialEvent ? 'Edit event' : 'Create event'}
         </h2>
 
@@ -94,7 +94,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               required
               value={values.eventCode}
               onChange={(e) => setValues((v) => ({ ...v, eventCode: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -103,7 +103,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
             <select
               value={values.category}
               onChange={(e) => setValues((v) => ({ ...v, category: e.target.value }))}
-              className="cursor-pointer rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="cursor-pointer rounded-lg border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             >
               {['concert', 'conference', 'sports', 'theatre'].map((c) => (
                 <option key={c} value={c}>
@@ -119,7 +119,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               required
               value={values.name}
               onChange={(e) => setValues((v) => ({ ...v, name: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -129,7 +129,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               required
               value={values.venue}
               onChange={(e) => setValues((v) => ({ ...v, venue: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -140,7 +140,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               type="datetime-local"
               value={values.dateTime}
               onChange={(e) => setValues((v) => ({ ...v, dateTime: e.target.value }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -153,7 +153,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               step="0.01"
               value={values.price}
               onChange={(e) => setValues((v) => ({ ...v, price: Number(e.target.value) }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
 
@@ -166,7 +166,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               step="1"
               value={values.seatsAvailable}
               onChange={(e) => setValues((v) => ({ ...v, seatsAvailable: Number(e.target.value) }))}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </label>
         </div>
@@ -188,7 +188,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
           <button
             type="submit"
             disabled={isSubmitting}
-            className="cursor-pointer rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="cursor-pointer rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? 'Saving…' : initialEvent ? 'Save changes' : 'Create event'}
           </button>

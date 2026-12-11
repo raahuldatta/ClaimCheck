@@ -23,13 +23,13 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
       // overlay/modal just render at their final (visible) state instead.
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power1.out' });
+        gsap.from(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         gsap.from(modalRef.current, {
           opacity: 0,
           scale: 0.94,
           y: 12,
           duration: 0.3,
-          ease: 'power2.out',
+          ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
         });
       });
       return () => mm.revert();
@@ -65,9 +65,9 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="glass-strong w-full max-w-md rounded-2xl p-6 shadow-2xl sm:p-8"
+        className="surface-strong w-full max-w-md rounded-2xl p-6 sm:p-8"
       >
-        <h2 className="font-display text-2xl font-bold text-card-foreground">{event.name}</h2>
+        <h2 className="font-display text-2xl font-semibold text-card-foreground">{event.name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {event.venue} · ${event.price.toFixed(2)} / ticket
         </p>
@@ -92,7 +92,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
               max={event.seatsAvailable}
               value={tickets}
               onChange={(e) => setTickets(clamp(Number(e.target.value) || 1))}
-              className="w-16 rounded-lg border border-border bg-card px-2 py-2 text-center text-base text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="w-16 rounded-lg border border-border bg-muted px-2 py-2 text-center text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
             <button
               type="button"
@@ -106,7 +106,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
           </div>
         </div>
 
-        <p className="mt-4 font-display text-xl font-bold text-primary">
+        <p className="mt-4 font-display text-xl font-semibold tabular-nums text-accent-ink">
           Total: ${(event.price * tickets).toFixed(2)}
         </p>
 

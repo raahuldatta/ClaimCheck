@@ -45,11 +45,10 @@ export function EventsPage() {
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.from('.event-card', {
           opacity: 0,
-          scale: 0.92,
-          y: 16,
+          y: 10,
           duration: 0.4,
-          stagger: { each: 0.06, from: 'start' },
-          ease: 'back.out(1.4)',
+          stagger: { each: 0.05, from: 'start' },
+          ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
         });
       });
       return () => mm.revert();
@@ -77,28 +76,28 @@ export function EventsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-3xl font-bold text-foreground">Upcoming Events</h1>
+      <h1 className="font-display text-3xl font-semibold text-foreground">Upcoming events</h1>
       <p className="mt-1 text-muted-foreground">Find your next concert, conference, game, or show.</p>
 
-      <form onSubmit={handleFilterSubmit} className="glass mt-6 grid grid-cols-2 gap-3 rounded-2xl p-4 shadow-lg sm:grid-cols-3 lg:grid-cols-6">
+      <form onSubmit={handleFilterSubmit} className="surface mt-6 grid grid-cols-2 gap-3 rounded-2xl p-4 sm:grid-cols-3 lg:grid-cols-6">
         <input
           type="text"
           placeholder="Name"
           value={filters.name ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, name: e.target.value }))}
-          className="col-span-2 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground lg:col-span-1"
+          className="col-span-2 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground lg:col-span-1"
         />
         <input
           type="text"
           placeholder="Venue"
           value={filters.venue ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, venue: e.target.value }))}
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
         />
         <select
           value={filters.category ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value || undefined }))}
-          className="cursor-pointer rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+          className="cursor-pointer rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
         >
           <option value="">All categories</option>
           {CATEGORIES.map((c) => (
@@ -112,14 +111,14 @@ export function EventsPage() {
           placeholder="Min price"
           value={filters.minPrice ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, minPrice: e.target.value || undefined }))}
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
         />
         <input
           type="number"
           placeholder="Max price"
           value={filters.maxPrice ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, maxPrice: e.target.value || undefined }))}
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
         />
         <div className="col-span-2 flex gap-2 sm:col-span-1 lg:col-span-1">
           <button
@@ -138,7 +137,7 @@ export function EventsPage() {
         </div>
       </form>
 
-      {notice && <p className="mt-4 rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">{notice}</p>}
+      {notice && <p className="mt-4 rounded-md bg-muted px-3 py-2 text-sm text-foreground">{notice}</p>}
       {error && <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
       {isLoading ? (

@@ -19,21 +19,21 @@ export function EventCard({ event, onBook }: EventCardProps) {
   const bookingDisabled = hasStarted || isSoldOut;
 
   return (
-    <article className="event-card glass flex flex-col gap-3 rounded-2xl p-5 shadow-lg transition-all hover:-translate-y-1 hover:shadow-xl">
-      <div className="flex items-start justify-between gap-2">
-        <span className="rounded-full bg-secondary/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
-          {CATEGORY_LABELS[event.category] ?? event.category}
-        </span>
-        <span className="text-sm font-medium text-muted-foreground">{event.eventCode}</span>
+    <article className="event-card surface flex flex-col gap-3 rounded-2xl p-5">
+      <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
+        <span>{CATEGORY_LABELS[event.category] ?? event.category}</span>
+        <span>{event.eventCode}</span>
       </div>
 
-      <h3 className="font-display text-xl font-bold text-card-foreground">{event.name}</h3>
+      <h3 className="font-display text-xl font-semibold text-card-foreground">{event.name}</h3>
       <p className="text-sm text-muted-foreground">{event.venue}</p>
       <p className="text-sm text-muted-foreground">{formatDate(event.dateTime)}</p>
 
       <div className="mt-auto flex items-center justify-between pt-2">
         <div>
-          <p className="font-display text-2xl font-bold text-primary">${event.price.toFixed(2)}</p>
+          <p className="font-display text-2xl font-semibold tabular-nums text-card-foreground">
+            ${event.price.toFixed(2)}
+          </p>
           <p className="text-xs text-muted-foreground">
             {isSoldOut ? 'Sold out' : `${event.seatsAvailable} seat(s) left`}
           </p>

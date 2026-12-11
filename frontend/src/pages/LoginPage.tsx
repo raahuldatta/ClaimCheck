@@ -27,11 +27,11 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-[85vh] items-center justify-center px-4 py-12">
-      <div className="glass-strong w-full max-w-xl rounded-3xl p-8 shadow-2xl sm:p-12">
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-2xl font-bold text-on-primary shadow-lg">
+      <div className="surface-strong w-full max-w-xl rounded-3xl p-8 sm:p-12">
+        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-2xl font-semibold text-on-accent shadow-lg">
           M
         </div>
-        <h1 className="text-center font-display text-4xl font-bold text-foreground">Welcome back</h1>
+        <h1 className="text-center font-display text-4xl font-semibold text-foreground">Welcome back</h1>
         <p className="mt-3 text-center text-base text-muted-foreground">
           Log in to book tickets for upcoming events.
         </p>
@@ -48,7 +48,7 @@ export function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-border bg-card/70 px-4 py-3.5 text-base text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="w-full rounded-xl border border-border bg-muted px-4 py-3.5 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </div>
 
@@ -63,7 +63,7 @@ export function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-border bg-card/70 px-4 py-3.5 text-base text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="w-full rounded-xl border border-border bg-muted px-4 py-3.5 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </div>
 
@@ -84,7 +84,7 @@ export function LoginPage() {
 
         <p className="mt-8 text-center text-sm text-muted-foreground">
           No account yet?{' '}
-          <Link to="/register" className="font-medium text-primary hover:underline">
+          <Link to="/register" className="font-medium text-accent-ink hover:underline">
             Register
           </Link>
         </p>

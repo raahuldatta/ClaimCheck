@@ -1,5 +1,14 @@
 # Design System Master File
 
+> **SUPERSEDED (2026-12-11):** this file documents the glassmorphism/vibrant-gradient
+> direction generated before an unslop pass. That pass found the real backdrop blobs,
+> the glass-cards-with-colored-glow treatment, and the centered-hero-plus-pill-badge
+> homepage template all read as AI-generated slop (see `references/signs.md` in the
+> `unslop` skill) and replaced them with a quiet warm neutral ramp, one accent, and a
+> real product-preview hero. **`frontend/src/index.css` is the current source of
+> truth for colors/type/surfaces** - read that file, not the palette below, before
+> styling anything. This doc is kept for history, not as current guidance.
+
 > **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
 > If that file exists, its rules **override** this Master file.
 > If not, strictly follow the rules below.

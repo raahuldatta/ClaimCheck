@@ -41,7 +41,7 @@ export function MyBookingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-3xl font-bold text-foreground">My Bookings</h1>
+      <h1 className="font-display text-3xl font-semibold text-foreground">My bookings</h1>
       <p className="mt-1 text-muted-foreground">Everything you've booked, confirmed and cancelled.</p>
 
       {error && (
@@ -63,10 +63,10 @@ export function MyBookingsPage() {
             return (
               <li
                 key={booking.id}
-                className="glass flex flex-col gap-3 rounded-2xl p-5 shadow-lg sm:flex-row sm:items-center sm:justify-between"
+                className="surface flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="font-display text-lg font-bold text-card-foreground">{booking.event.name}</p>
+                  <p className="font-display text-lg font-semibold text-card-foreground">{booking.event.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {booking.event.venue} · {formatDate(booking.event.dateTime)}
                   </p>
@@ -78,13 +78,11 @@ export function MyBookingsPage() {
 
                 <div className="flex items-center gap-3">
                   <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
-                      booking.status === 'CONFIRMED'
-                        ? 'bg-primary/15 text-primary'
-                        : 'bg-muted text-muted-foreground'
+                    className={`rounded-md bg-muted px-2.5 py-1 text-xs font-medium ${
+                      booking.status === 'CONFIRMED' ? 'text-foreground' : 'text-muted-foreground'
                     }`}
                   >
-                    {booking.status}
+                    {booking.status === 'CONFIRMED' ? 'Confirmed' : 'Cancelled'}
                   </span>
 
                   {canCancel && (

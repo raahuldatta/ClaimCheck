@@ -21,7 +21,8 @@ describe('HomePage', () => {
 
   it('explains the product and offers Get started / login when logged out', async () => {
     renderHome();
-    expect(screen.getByRole('heading', { name: /marquee/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /book tickets/i })).toBeInTheDocument();
+    expect(screen.getByText('Harbor Lights — Indie Night')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /get started/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /already have an account/i })).toBeInTheDocument();
   });

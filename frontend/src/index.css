@@ -1,22 +1,38 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=Playfair+Display:wght@500;600&display=swap');
 @import 'tailwindcss';
 
+/*
+  Direction (unslop pass):
+  - Product: book tickets for concerts, conferences, sports and theatre.
+  - Character: assured, warm, unfussy - a well-run box office, not a hype startup.
+  - World: a venue marquee at night - warm bulb-glow against near-black.
+  - Moment: a real preview of the event cards, not a generated visual.
+  - Signature: one ember accent, used rarely.
+
+  Warm neutral ramp (ui-ux-pro-max/unslop tokens), one accent, three text
+  roles. No gradients on surfaces, no colored glows, no blurred color blobs.
+*/
 @theme {
-  --color-primary: #7c3aed;
-  --color-on-primary: #ffffff;
-  --color-secondary: #a78bfa;
+  --color-primary: #1f1b16;
+  --color-on-primary: #fdfbf7;
+  --color-secondary: #efe9df;
   --color-accent: #ea580c;
-  --color-on-accent: #1e1033;
-  --color-background: #f2ecff;
-  --color-foreground: #1e1033;
-  --color-card: #ffffff;
-  --color-card-foreground: #1e1033;
-  --color-muted: #ffffff;
-  --color-muted-foreground: #413a57;
-  --color-border: rgba(255, 255, 255, 0.6);
+  --color-on-accent: #fdfbf7;
+  --color-background: #f7f4ee;
+  --color-foreground: #1f1b16;
+  --color-card: #fdfbf7;
+  --color-card-foreground: #1f1b16;
+  --color-muted: #efe9df;
+  --color-muted-foreground: #635a4f;
+  --color-border: rgba(31, 27, 22, 0.1);
   --color-destructive: #dc2626;
   --color-on-destructive: #ffffff;
-  --color-ring: #7c3aed;
+  --color-ring: #ea580c;
+  /* Accent used as text/ink on a light surface needs a darker shade to
+     clear 4.5:1 - the button-fill accent (#ea580c) only reaches ~3.4:1
+     as plain text on a light card, verified by computing contrast
+     directly rather than assuming the fill color works as ink too. */
+  --color-accent-ink: #9a3412;
 
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Playfair Display', Georgia, serif;
@@ -24,71 +40,64 @@
 
 :root {
   color-scheme: light dark;
-  /* Glassmorphism tokens (ui-ux-pro-max: backdrop-blur 10-20px, translucent
-     white 15-30%, subtle light border). Opacity is tuned higher than the
-     trendiest extreme specifically so body text over the glass still clears
-     4.5:1 contrast against the vibrant gradient behind it. */
-  --glass-bg: rgba(255, 255, 255, 0.6);
-  --glass-bg-strong: rgba(255, 255, 255, 0.78);
-  --glass-blur: 18px;
 }
 
 @media (prefers-color-scheme: dark) {
   @theme {
-    --color-primary: #a78bfa;
-    --color-on-primary: #1e1033;
-    --color-secondary: #c4b5fd;
+    --color-primary: #efe9de;
+    --color-on-primary: #161513;
+    --color-secondary: #262421;
     --color-accent: #fb923c;
-    --color-on-accent: #1e1033;
-    --color-background: #0f0a1f;
-    --color-foreground: #f3eeff;
-    --color-card: #1f1736;
-    --color-card-foreground: #f3eeff;
-    --color-muted: #2a2244;
-    --color-muted-foreground: #c3b9e0;
-    --color-border: rgba(255, 255, 255, 0.16);
+    --color-on-accent: #161513;
+    --color-background: #161513;
+    --color-foreground: #efe9de;
+    --color-card: #1c1a18;
+    --color-card-foreground: #efe9de;
+    --color-muted: #262421;
+    --color-muted-foreground: #aaa398;
+    --color-border: rgba(255, 255, 255, 0.08);
+    /* The dark-mode accent already clears 7.6:1 as plain text on the dark
+       card, so it doubles as its own ink shade - no separate value needed. */
+    --color-accent-ink: #fb923c;
     --color-destructive: #f87171;
-    --color-on-destructive: #1e1033;
-    --color-ring: #a78bfa;
-  }
-
-  :root {
-    --glass-bg: rgba(36, 26, 61, 0.55);
-    --glass-bg-strong: rgba(30, 22, 51, 0.82);
+    --color-on-destructive: #161513;
+    --color-ring: #fb923c;
   }
 }
 
 body {
+  background: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
-  min-height: 100vh;
-  /* Vibrant gradient mesh so the glass panels have something colorful to
-     blur - flat backgrounds make glassmorphism invisible. */
-  background-color: var(--color-background);
-  background-image:
-    radial-gradient(circle at 10% 10%, color-mix(in srgb, var(--color-primary) 40%, transparent) 0%, transparent 45%),
-    radial-gradient(circle at 90% 20%, color-mix(in srgb, var(--color-accent) 36%, transparent) 0%, transparent 42%),
-    radial-gradient(circle at 25% 85%, color-mix(in srgb, var(--color-secondary) 40%, transparent) 0%, transparent 45%),
-    radial-gradient(circle at 85% 90%, color-mix(in srgb, var(--color-primary) 30%, transparent) 0%, transparent 40%);
-  background-attachment: fixed;
-  background-size: 140% 140%;
 }
 
-/* Reusable glass-panel surface: Navbar, EventCard, filter bar, admin table. */
-.glass {
-  background: var(--glass-bg);
+/* Quiet raised surface: a plain card one step up from the page, a hairline
+   border, a small neutral shadow. No blur, no tint, no glow.
+
+   This rule (and .surface-strong below) is intentionally unlayered, which
+   in CSS cascade terms always beats any @layer-wrapped rule regardless of
+   source order or specificity - including Tailwind's utilities, which v4
+   wraps in @layer utilities. That means a Tailwind shadow, bg, or border
+   utility class placed on the same element as .surface is silently dead.
+   The hover state below exists for that reason: it has to live here, in
+   plain CSS, rather than as a hover-shadow utility class that would never win. */
+.surface {
+  background: var(--color-card);
   border: 1px solid var(--color-border);
-  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Higher-opacity variant for content that must stay very legible: modals
-   and the login/register auth card. */
-.glass-strong {
-  background: var(--glass-bg-strong);
+.surface:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Same surface, used for modals and the auth card - no visual difference
+   beyond a slightly deeper shadow, since it floats above the page. */
+.surface-strong {
+  background: var(--color-card);
   border: 1px solid var(--color-border);
-  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 @media (prefers-reduced-motion: reduce) {

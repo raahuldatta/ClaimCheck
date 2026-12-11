@@ -76,7 +76,7 @@ export function AdminEventsPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold text-foreground">Manage Events</h1>
+          <h1 className="font-display text-3xl font-semibold text-foreground">Manage events</h1>
           <p className="mt-1 text-muted-foreground">Create, update, and retire events.</p>
         </div>
         <button
@@ -97,9 +97,9 @@ export function AdminEventsPage() {
       {isLoading ? (
         <p className="mt-10 text-center text-muted-foreground">Loading events…</p>
       ) : (
-        <div className="glass mt-6 overflow-x-auto rounded-2xl shadow-lg">
+        <div className="surface mt-6 overflow-x-auto rounded-2xl">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
+            <thead className="border-b border-border text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Event</th>
                 <th className="px-4 py-3">Date</th>
