@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, getErrorMessage } from '../lib/api';
+import { formatDate } from '../lib/eventHelpers';
 import type { Event } from '../types';
 import { EventFormModal, type EventFormValues } from '../components/EventFormModal';
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
 
 export function AdminEventsPage() {
   const [events, setEvents] = useState<Event[]>([]);

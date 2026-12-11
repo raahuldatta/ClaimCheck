@@ -1,4 +1,5 @@
 import type { Event } from '../types';
+import { formatDate, hasEventStarted } from '../lib/eventHelpers';
 
 const CATEGORY_LABELS: Record<string, string> = {
   concert: 'Concert',
@@ -7,20 +8,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   theatre: 'Theatre',
 };
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
-
 interface EventCardProps {
   event: Event;
   onBook: (event: Event) => void;
 }
 
 export function EventCard({ event, onBook }: EventCardProps) {
-  const hasStarted = new Date(event.dateTime).getTime() <= Date.now();
+  const hasStarted = hasEventStarted(event.dateTime);
   const isSoldOut = event.seatsAvailable <= 0;
   const bookingDisabled = hasStarted || isSoldOut;
 

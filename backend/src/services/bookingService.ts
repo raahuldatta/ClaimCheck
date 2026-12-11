@@ -1,7 +1,7 @@
 import { Booking, BookingStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors';
-import { requirePositiveInteger } from '../utils/validation';
+import { hasEventStarted, requirePositiveInteger } from '../utils/validation';
 
 export async function createBooking(userId: string, eventId: string, ticketsInput: unknown): Promise<Booking> {
   const tickets = requirePositiveInteger(ticketsInput, 'tickets');
@@ -12,7 +12,7 @@ export async function createBooking(userId: string, eventId: string, ticketsInpu
       throw new NotFoundError('Event not found');
     }
 
-    if (event.dateTime.getTime() <= Date.now()) {
+    if (hasEventStarted(event.dateTime)) {
       throw new ValidationError('This event has already started and can no longer be booked');
     }
 
@@ -66,7 +66,7 @@ export async function cancelBooking(userId: string, bookingId: string): Promise<
       throw new ForbiddenError('You can only cancel your own bookings');
     }
 
-    if (booking.event.dateTime.getTime() <= Date.now()) {
+    if (hasEventStarted(booking.event.dateTime)) {
       throw new ValidationError('This event has already started, so the booking can no longer be cancelled');
     }
 

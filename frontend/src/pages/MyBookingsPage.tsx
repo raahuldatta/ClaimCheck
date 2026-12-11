@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, getErrorMessage } from '../lib/api';
+import { formatDate, hasEventStarted } from '../lib/eventHelpers';
 import type { Booking } from '../types';
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
 
 export function MyBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -60,7 +57,7 @@ export function MyBookingsPage() {
       ) : (
         <ul className="mt-6 flex flex-col gap-4">
           {bookings.map((booking) => {
-            const hasStarted = new Date(booking.event.dateTime).getTime() <= Date.now();
+            const hasStarted = hasEventStarted(booking.event.dateTime);
             const canCancel = booking.status === 'CONFIRMED' && !hasStarted;
 
             return (

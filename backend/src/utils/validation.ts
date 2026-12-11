@@ -6,3 +6,7 @@ export function requirePositiveInteger(value: unknown, field: string): number {
   }
   return value;
 }
+
+export function hasEventStarted(dateTime: Date): boolean {
+  return dateTime.getTime() <= Date.now();
+}
