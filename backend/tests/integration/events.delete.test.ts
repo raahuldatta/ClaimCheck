@@ -55,4 +55,17 @@ describe('DELETE /api/events/:id', () => {
 
     expect(res.status).toBe(404);
   });
+
+  it('rejects deleting an event that has bookings with a clean 409 instead of crashing', async () => {
+    const { token, userId } = await createUserAndToken(Role.ADMIN, 'admin');
+    const event = await createEvent();
+    await prisma.booking.create({
+      data: { userId, eventId: event.id, tickets: 1, totalPrice: 20 },
+    });
+
+    const res = await request(app).delete(`/api/events/${event.id}`).set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBeDefined();
+  });
 });

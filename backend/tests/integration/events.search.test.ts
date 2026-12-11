@@ -102,4 +102,24 @@ describe('GET /api/events/search', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
   });
+
+  it('rejects a non-numeric minPrice with 400 instead of crashing', async () => {
+    const res = await search(token, '?minPrice=abc');
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects a non-numeric maxPrice with 400 instead of crashing', async () => {
+    const res = await search(token, '?maxPrice=abc');
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects an unparseable dateFrom with 400 instead of crashing', async () => {
+    const res = await search(token, '?dateFrom=not-a-date');
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects an unparseable dateTo with 400 instead of crashing', async () => {
+    const res = await search(token, '?dateTo=not-a-date');
+    expect(res.status).toBe(400);
+  });
 });
