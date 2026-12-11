@@ -110,4 +110,21 @@ describe('POST /api/events/:id/book', () => {
 
     expect(res.status).toBe(404);
   });
+
+  it('never oversells seats when two bookings race for the last seat', async () => {
+    const { token: tokenA } = await createUserAndToken(Role.USER, 'racer-a');
+    const { token: tokenB } = await createUserAndToken(Role.USER, 'racer-b');
+    const event = await createEvent({ seatsAvailable: 1 });
+
+    const [resA, resB] = await Promise.all([
+      request(app).post(`/api/events/${event.id}/book`).set('Authorization', `Bearer ${tokenA}`).send({ tickets: 1 }),
+      request(app).post(`/api/events/${event.id}/book`).set('Authorization', `Bearer ${tokenB}`).send({ tickets: 1 }),
+    ]);
+
+    const statuses = [resA.status, resB.status].sort();
+    expect(statuses).toEqual([201, 400]);
+
+    const finalEvent = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(finalEvent?.seatsAvailable).toBe(0);
+  });
 });
