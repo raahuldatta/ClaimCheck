@@ -31,6 +31,11 @@ model Event {
   eventCode      String    @unique
   name           String
   venue          String
+  // Optional: added for the Ask AI city search. Nullable rather than
+  // required so it doesn't force a default value onto rows that predate
+  // it or break the many existing test fixtures that create events
+  // without a city.
+  city           String?
   category       String
   dateTime       DateTime
   price          Float

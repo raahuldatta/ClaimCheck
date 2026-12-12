@@ -41,6 +41,30 @@ describe('POST /api/events', () => {
     expect(res.body.id).toBeDefined();
   });
 
+  it('accepts an optional city and persists it', async () => {
+    const { token } = await createUserAndToken(Role.ADMIN, 'admin');
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...validEvent, city: 'Mumbai' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.city).toBe('Mumbai');
+  });
+
+  it('defaults city to null when omitted', async () => {
+    const { token } = await createUserAndToken(Role.ADMIN, 'admin');
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send(validEvent);
+
+    expect(res.status).toBe(201);
+    expect(res.body.city).toBeNull();
+  });
+
   it('rejects an unauthenticated request with 401', async () => {
     const res = await request(app).post('/api/events').send(validEvent);
     expect(res.status).toBe(401);

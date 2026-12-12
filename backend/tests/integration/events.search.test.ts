@@ -12,6 +12,7 @@ async function seedEvents() {
         eventCode: 'ROCK-1',
         name: 'Rock Night',
         venue: 'City Arena',
+        city: 'Mumbai',
         category: 'concert',
         dateTime: new Date('2027-03-01T20:00:00.000Z'),
         price: 40,
@@ -77,6 +78,12 @@ describe('GET /api/events/search', () => {
     const res = await search(token, '?venue=Blue Note');
     expect(res.status).toBe(200);
     expect(res.body.map((e: { eventCode: string }) => e.eventCode)).toEqual(['JAZZ-1']);
+  });
+
+  it('filters by city', async () => {
+    const res = await search(token, '?city=Mumbai');
+    expect(res.status).toBe(200);
+    expect(res.body.map((e: { eventCode: string }) => e.eventCode)).toEqual(['ROCK-1']);
   });
 
   it('filters by price range', async () => {

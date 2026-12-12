@@ -9,6 +9,7 @@ export interface CreateEventInput {
   eventCode: unknown;
   name: unknown;
   venue: unknown;
+  city?: unknown;
   category: unknown;
   dateTime: unknown;
   price: unknown;
@@ -20,6 +21,16 @@ function requireNonEmptyString(value: unknown, field: string): string {
     throw new ValidationError(`${field} is required`);
   }
   return value;
+}
+
+/** City is optional metadata (for the Ask AI city search) - validated when
+    present, but omitting it entirely is fine. */
+function optionalNonEmptyString(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new ValidationError(`${field} must be a non-empty string`);
+  }
+  return value.trim();
 }
 
 function requireValidDate(value: unknown, field: string): Date {
@@ -49,6 +60,7 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
   const eventCode = requireNonEmptyString(input.eventCode, 'eventCode');
   const name = requireNonEmptyString(input.name, 'name');
   const venue = requireNonEmptyString(input.venue, 'venue');
+  const city = optionalNonEmptyString(input.city, 'city');
   const category = requireNonEmptyString(input.category, 'category');
   const dateTime = requireValidDate(input.dateTime, 'dateTime');
   const price = requireNonNegativeNumber(input.price, 'price');
@@ -60,7 +72,7 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
   }
 
   return prisma.event.create({
-    data: { eventCode, name, venue, category, dateTime, price, seatsAvailable },
+    data: { eventCode, name, venue, city: city ?? null, category, dateTime, price, seatsAvailable },
   });
 }
 
@@ -71,10 +83,27 @@ export async function listUpcomingEvents(): Promise<Event[]> {
   });
 }
 
+const MAX_FEATURED_EVENTS = 4;
+
+/** Public, unauthenticated read for the homepage's featured-events strip -
+    same soonest-first upcoming query as listUpcomingEvents, just capped to
+    a handful. No field restriction: an Event has nothing sensitive on it,
+    the same rows are already visible to any logged-in user via the regular
+    list endpoint, and this is exactly what a public event listing shows on
+    any real ticketing site without requiring an account first. */
+export async function listFeaturedEvents(): Promise<Event[]> {
+  return prisma.event.findMany({
+    where: { dateTime: { gt: new Date() } },
+    orderBy: { dateTime: 'asc' },
+    take: MAX_FEATURED_EVENTS,
+  });
+}
+
 export interface UpdateEventInput {
   eventCode?: unknown;
   name?: unknown;
   venue?: unknown;
+  city?: unknown;
   category?: unknown;
   dateTime?: unknown;
   price?: unknown;
@@ -87,10 +116,11 @@ export async function updateEvent(id: string, input: UpdateEventInput): Promise<
     throw new NotFoundError('Event not found');
   }
 
-  const data: Record<string, string | number | Date> = {};
+  const data: Record<string, string | number | Date | null> = {};
   if (input.eventCode !== undefined) data.eventCode = requireNonEmptyString(input.eventCode, 'eventCode');
   if (input.name !== undefined) data.name = requireNonEmptyString(input.name, 'name');
   if (input.venue !== undefined) data.venue = requireNonEmptyString(input.venue, 'venue');
+  if (input.city !== undefined) data.city = optionalNonEmptyString(input.city, 'city') ?? null;
   if (input.category !== undefined) data.category = requireNonEmptyString(input.category, 'category');
   if (input.dateTime !== undefined) data.dateTime = requireValidDate(input.dateTime, 'dateTime');
   if (input.price !== undefined) data.price = requireNonNegativeNumber(input.price, 'price');
@@ -144,6 +174,7 @@ export async function addSeats(id: string, seats: unknown): Promise<Event> {
 export interface EventSearchFilters {
   name?: string;
   venue?: string;
+  city?: string;
   category?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -168,7 +199,7 @@ function parseNumberParam(value: string, field: string): number {
 }
 
 export async function searchEvents(filters: EventSearchFilters): Promise<Event[]> {
-  const { name, venue, category, dateFrom, dateTo, minPrice, maxPrice } = filters;
+  const { name, venue, city, category, dateFrom, dateTo, minPrice, maxPrice } = filters;
 
   const dateTime: { gte?: Date; lte?: Date } = {};
   if (dateFrom) dateTime.gte = parseDateParam(dateFrom, 'dateFrom');
@@ -182,6 +213,7 @@ export async function searchEvents(filters: EventSearchFilters): Promise<Event[]
     where: {
       ...(name && { name: { contains: name } }),
       ...(venue && { venue: { contains: venue } }),
+      ...(city && { city: { contains: city } }),
       ...(category && { category: { contains: category } }),
       ...(Object.keys(dateTime).length > 0 && { dateTime }),
       ...(Object.keys(price).length > 0 && { price }),
