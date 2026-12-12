@@ -12,6 +12,7 @@ export interface Event {
   eventCode: string;
   name: string;
   venue: string;
+  city: string | null;
   category: string;
   dateTime: string;
   price: number;
@@ -32,9 +33,16 @@ export interface Booking {
 export interface EventSearchParams {
   name?: string;
   venue?: string;
+  city?: string;
   category?: string;
   dateFrom?: string;
   dateTo?: string;
   minPrice?: string;
   maxPrice?: string;
+}
+
+export interface AskAiResponse {
+  reply: string;
+  filters: EventSearchParams;
+  events: Event[];
 }
