@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
 import { api, getErrorMessage } from '../lib/api';
 import { formatCurrency, formatDate } from '../lib/eventHelpers';
 import type { Event } from '../types';
@@ -10,6 +12,8 @@ export function AdminEventsPage() {
   const [error, setError] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
   const [activeEvent, setActiveEvent] = useState<Event | undefined>(undefined);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableSectionElement>(null);
 
   async function loadEvents() {
     setIsLoading(true);
@@ -27,6 +31,37 @@ export function AdminEventsPage() {
   useEffect(() => {
     loadEvents();
   }, []);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.admin-in',
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.4, stagger: 0.06, ease: 'power2.out' },
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: pageRef },
+  );
+
+  useGSAP(
+    () => {
+      if (events.length === 0) return undefined;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.admin-row',
+          { opacity: 0, y: 8 },
+          { opacity: 1, y: 0, duration: 0.35, stagger: 0.05, ease: 'power2.out' },
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: tableRef, dependencies: [events] },
+  );
 
   function openCreateModal() {
     setActiveEvent(undefined);
@@ -73,8 +108,8 @@ export function AdminEventsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div ref={pageRef} className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="admin-in flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold text-foreground">Manage events</h1>
           <p className="mt-1 text-muted-foreground">Create, update, and retire events.</p>
@@ -82,14 +117,14 @@ export function AdminEventsPage() {
         <button
           type="button"
           onClick={openCreateModal}
-          className="cursor-pointer rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90"
+          className="cursor-pointer rounded-full bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90"
         >
           + New event
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p role="alert" className="mt-4 rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       )}
@@ -97,7 +132,7 @@ export function AdminEventsPage() {
       {isLoading ? (
         <p className="mt-10 text-center text-muted-foreground">Loading events…</p>
       ) : (
-        <div className="surface mt-6 overflow-x-auto rounded-2xl">
+        <div className="admin-in surface mt-6 overflow-x-auto rounded-2xl">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-border text-xs text-muted-foreground">
               <tr>
@@ -108,9 +143,9 @@ export function AdminEventsPage() {
                 <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={tableRef}>
               {events.map((event) => (
-                <tr key={event.id} className="border-b border-border last:border-0">
+                <tr key={event.id} className="admin-row border-b border-border last:border-0">
                   <td className="px-4 py-3">
                     <p className="font-semibold text-card-foreground">{event.name}</p>
                     <p className="text-xs text-muted-foreground">
@@ -125,21 +160,21 @@ export function AdminEventsPage() {
                       <button
                         type="button"
                         onClick={() => openEditModal(event)}
-                        className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                        className="cursor-pointer rounded-full border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAddSeats(event)}
-                        className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                        className="cursor-pointer rounded-full border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
                         Add seats
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(event)}
-                        className="cursor-pointer rounded-md border border-destructive px-2 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+                        className="cursor-pointer rounded-full border border-destructive px-2 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
                       >
                         Delete
                       </button>

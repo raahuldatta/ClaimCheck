@@ -10,6 +10,7 @@ function makeEvent(overrides: Partial<Event> = {}): Event {
     eventCode: 'EV-1',
     name: 'Rock Night',
     venue: 'City Arena',
+    city: 'Mumbai',
     category: 'concert',
     dateTime: new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString(),
     price: 40,

@@ -1,136 +1,236 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;600;700&display=swap');
 @import 'tailwindcss';
 
 /*
-  Direction (unslop pass):
-  - Product: book tickets for concerts, conferences, sports and theatre.
-  - Character: assured, warm, unfussy - a well-run box office, not a hype startup.
-  - World: a venue marquee at night - warm bulb-glow against near-black.
-  - Moment: a real preview of the event cards, not a generated visual.
-  - Signature: one ember accent, used rarely.
+  Direction (District-inspired pass, earthy palette):
+  - Reference: District (Zomato's movies/events/dining app) - dark-first,
+    bold geometric display type, poster-forward cards with real photography
+    and carousels, in place of a flat corporate-SaaS look. Its own accent is
+    violet, which taste-skill explicitly bans as a default and which this
+    project never adopted - the brand color here is an earthy terracotta +
+    sage pair instead, carried over District's structure and density, not
+    its exact colors.
+  - Character: a warm, confident box office at night, not a neon arcade.
+    Terracotta is the one CTA color, spent deliberately; sage is the rarer
+    second accent for secondary status/metadata, not a second CTA color.
+  - Signature: a perforated edge along the hero product preview, the die-cut
+    line a real claim check has where it tears free - the one place this
+    product's own object shows up in the UI chrome itself.
 
-  Warm neutral ramp (ui-ux-pro-max/unslop tokens), one accent, three text
-  roles. No gradients on surfaces, no colored glows, no blurred color blobs.
+  Same token names as every previous palette pass (ui-ux-pro-max tokens):
+  every component already resolves bg-accent, text-foreground, border-border
+  etc. against these names, so only the values change here, not the API.
 */
 @theme {
-  --color-primary: #1f1b16;
-  --color-on-primary: #fdfbf7;
-  --color-secondary: #efe9df;
-  --color-accent: #ea580c;
-  --color-on-accent: #fdfbf7;
-  --color-background: #f7f4ee;
-  --color-foreground: #1f1b16;
-  --color-card: #fdfbf7;
-  --color-card-foreground: #1f1b16;
-  --color-muted: #efe9df;
-  --color-muted-foreground: #635a4f;
-  --color-border: rgba(31, 27, 22, 0.1);
-  --color-destructive: #dc2626;
-  --color-on-destructive: #ffffff;
-  --color-ring: #ea580c;
-  /* Accent used as text/ink on a light surface needs a darker shade to
-     clear 4.5:1 - the button-fill accent (#ea580c) only reaches ~3.4:1
-     as plain text on a light card, verified by computing contrast
-     directly rather than assuming the fill color works as ink too. */
-  --color-accent-ink: #9a3412;
-  --color-vignette: rgba(255, 255, 255, 0.55);
+  --color-primary: #2e2417;
+  --color-on-primary: #f8f6ee;
+  --color-secondary: #4f6b47;
+  --color-accent: #94482e;
+  --color-on-accent: #fffaf5;
+  --color-background: #f8f6ee;
+  --color-foreground: #2e2417;
+  --color-card: #ffffff;
+  --color-card-foreground: #2e2417;
+  --color-muted: #ece4d4;
+  --color-muted-foreground: #6b5d4d;
+  --color-border: rgba(46, 36, 23, 0.12);
+  --color-destructive: #b3402c;
+  --color-on-destructive: #fffaf5;
+  --color-ring: #94482e;
+  /* Terracotta is already darkened enough (from the brighter #c96f4f it
+     started as) to double as its own text-ink on a light surface - the
+     brighter value is kept only as a decorative, non-text accent (see
+     .ticket-perforation and .poster-scrim) where contrast doesn't apply. */
+  --color-accent-ink: #94482e;
+  --color-accent-bright: #c96f4f;
+  --color-vignette: rgba(46, 36, 23, 0.04);
 
   --font-sans: 'Inter', system-ui, sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
 }
 
 :root {
   color-scheme: light dark;
 }
 
+/*
+  A plain :root override, not another @theme block. @theme nested inside
+  @media isn't scoped by this Tailwind version (4.3.5) - it silently
+  overwrites the light :root declaration outright instead of producing a
+  media-scoped override, so the dark values would win unconditionally for
+  everyone. Verified directly against @tailwindcss/node's compile output
+  before relying on it (the original committed file had this same bug).
+  A plain :root rule works because @theme already emits these as real
+  custom properties on :root, :host - overriding them later in the
+  cascade, inside the media query, is all that's needed.
+*/
 @media (prefers-color-scheme: dark) {
-  @theme {
-    --color-primary: #efe9de;
-    --color-on-primary: #161513;
-    --color-secondary: #262421;
-    --color-accent: #fb923c;
-    --color-on-accent: #161513;
-    --color-background: #161513;
-    --color-foreground: #efe9de;
-    --color-card: #1c1a18;
-    --color-card-foreground: #efe9de;
-    --color-muted: #262421;
-    --color-muted-foreground: #aaa398;
-    --color-border: rgba(255, 255, 255, 0.08);
-    /* The dark-mode accent already clears 7.6:1 as plain text on the dark
-       card, so it doubles as its own ink shade - no separate value needed. */
-    --color-accent-ink: #fb923c;
-    --color-vignette: rgba(239, 233, 222, 0.06);
-    --color-destructive: #f87171;
-    --color-on-destructive: #161513;
-    --color-ring: #fb923c;
+  :root {
+    --color-primary: #f3ede2;
+    --color-on-primary: #19140f;
+    --color-secondary: #8fa37e;
+    --color-accent: #d97b4f;
+    --color-on-accent: #19140f;
+    --color-background: #19140f;
+    --color-foreground: #f3ede2;
+    --color-card: #241d17;
+    --color-card-foreground: #f3ede2;
+    --color-muted: #2c241c;
+    --color-muted-foreground: #b3a696;
+    --color-border: rgba(243, 237, 226, 0.1);
+    /* The brightened dark-mode accent already clears 6:1 as plain text on
+       the dark card, so it doubles as its own ink shade - no separate
+       value needed, same as the light-mode comment above describes the
+       opposite case. */
+    --color-accent-ink: #d97b4f;
+    --color-accent-bright: #d97b4f;
+    --color-vignette: rgba(243, 237, 226, 0.05);
+    --color-destructive: #e2654f;
+    --color-on-destructive: #19140f;
+    --color-ring: #d97b4f;
   }
 }
 
+/*
+  The atmosphere glass reads against: three large, soft, fixed blooms (not
+  a busy animated gradient mesh) in the two brand colors, plus the page's
+  base color. Low opacity and huge blur radii by design - the point is
+  texture for backdrop-filter to pick up, not a visible shape. Contrast
+  for every glass tier below is computed against this exact backdrop
+  (plain bg and both bloom extremes), not against a flat color - a glass
+  surface's effective contrast depends on what shows through it.
+*/
 body {
-  background: var(--color-background);
+  background-color: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
-  /* A monochromatic vignette, not a hue-to-hue wash: same color as the
-     page, just slightly lighter at the center. Gives the page some depth
-     instead of reading as one flat fill, without reintroducing the kind
-     of multi-color blob this project's unslop pass removed. */
-  background-image: radial-gradient(ellipse 1200px 800px at 50% -10%, var(--color-vignette), transparent 70%);
+  background-image:
+    radial-gradient(ellipse 900px 700px at -5% -10%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 70%),
+    radial-gradient(ellipse 900px 700px at 105% 110%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 70%),
+    radial-gradient(ellipse 1200px 800px at 50% -10%, var(--color-vignette), transparent 70%);
   background-attachment: fixed;
 }
 
-/* Quiet raised surface: a plain card one step up from the page, a hairline
-   border, a small neutral shadow. No blur, no tint, no glow.
+/*
+  Glassmorphism throughout, per Apple's Liquid Glass material - a floating
+  layer with real depth, not a flat tinted rectangle: color-mix against
+  the card token (so light/dark mode need no separate glass values),
+  backdrop blur + saturation boost for vibrancy, a bright top edge where
+  light catches the material, and a solid fallback for browsers or
+  preferences that can't or shouldn't render it.
 
-   This rule (and .surface-strong below) is intentionally unlayered, which
-   in CSS cascade terms always beats any @layer-wrapped rule regardless of
-   source order or specificity - including Tailwind's utilities, which v4
-   wraps in @layer utilities. That means a Tailwind shadow, bg, or border
-   utility class placed on the same element as .surface is silently dead.
-   The hover state below exists for that reason: it has to live here, in
-   plain CSS, rather than as a hover-shadow utility class that would never win. */
+  Intentionally unlayered so it always beats @layer-wrapped rules
+  (including Tailwind v4's own utilities) regardless of source order or
+  specificity - a Tailwind shadow/bg/border utility on the same element
+  as .surface is silently dead. The hover state lives here for the same
+  reason: a hover-shadow utility class would never win against this.
+
+  Opacity was chosen by compositing this tint over the atmosphere's worst
+  realistic case (plain bg, and each bloom - terracotta and sage - at full
+  strength) and checking real contrast, not assumed from the opaque-card
+  numbers: .surface's 62% (55% dark) tint holds >=14:1 for ink text in
+  every case; .surface-strong's heavier 74%/70% tint (nav, modals, the
+  hero preview - the floating chrome layer, weighted heavier per Apple's
+  "bigger/structural surfaces read as thicker") holds the same floor with
+  more margin. */
 .surface {
-  background: var(--color-card);
+  background: color-mix(in srgb, var(--color-card) 62%, transparent);
   border: 1px solid var(--color-border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 35%, transparent),
+    0 1px 2px rgba(25, 25, 112, 0.06);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  transition:
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .surface {
+    background: color-mix(in srgb, var(--color-card) 55%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, white 6%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.3);
+  }
 }
 
 .surface:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 35%, transparent),
+    0 4px 12px rgba(25, 25, 112, 0.1);
 }
 
-/* Same surface, used for modals, the auth card, and the hero product
-   preview - a deeper shadow and a top highlight (depth from surface
-   steps and hairlines, per the warm-ramp token guidance, not a glow)
-   since this is the one element per screen allowed to feel raised. */
+@media (prefers-color-scheme: dark) {
+  .surface:hover {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, white 6%, transparent),
+      0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* The floating-chrome tier - the nav bar, modals, the auth card, and the
+   hero product preview: material Apple's guidance says should read as
+   thicker (heavier tint, deeper shadow, more blur) because it's the
+   structural layer everything else sits under, not page content. */
 .surface-strong {
-  background: var(--color-card);
+  background: color-mix(in srgb, var(--color-card) 74%, transparent);
   border: 1px solid var(--color-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 8px 24px rgba(0, 0, 0, 0.12);
+    inset 0 1px 0 color-mix(in srgb, white 50%, transparent),
+    0 8px 32px rgba(25, 25, 112, 0.16);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
 }
 
 @media (prefers-color-scheme: dark) {
   .surface-strong {
+    background: color-mix(in srgb, var(--color-card) 70%, transparent);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 12px 32px rgba(0, 0, 0, 0.4);
+      inset 0 1px 0 color-mix(in srgb, white 8%, transparent),
+      0 16px 40px rgba(0, 0, 0, 0.5);
   }
 }
 
-/* The signature detail: a strip of small marquee bulbs, the one motif
-   that only this product would have. Used once, at the top edge of the
-   hero product preview - not repeated elsewhere. Plain CSS dots, not an
-   image or an icon font. */
-.marquee-lights {
-  height: 6px;
-  background-image: radial-gradient(circle, var(--color-accent) 1.75px, transparent 2px);
-  background-size: 18px 100%;
+/* Browsers with no backdrop-filter support never see a half-finished
+   effect - the surface just becomes a plain opaque card instead. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .surface,
+  .surface-strong {
+    background: var(--color-card);
+  }
+}
+
+/* Vibrancy only helps when there's something to be vibrant against.
+   Reduced-transparency means exactly what it says: flatten to a solid,
+   near-opaque card and drop the blur rather than a thinner, less legible
+   version of the same effect. */
+@media (prefers-reduced-transparency: reduce) {
+  .surface,
+  .surface-strong {
+    background: var(--color-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* The signature detail: a die-cut perforation, the tear line a real claim
+   check has at the edge you keep versus the stub you hand over. Used once,
+   at the top edge of the hero product preview - not repeated elsewhere.
+   Plain CSS notches, not an image. */
+.ticket-perforation {
+  height: 8px;
+  background-image: radial-gradient(circle, var(--color-background) 3px, transparent 3.5px);
+  background-size: 16px 100%;
   background-position: top center;
   background-repeat: repeat-x;
-  opacity: 0.8;
+  background-color: var(--color-accent-bright);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -156,8 +256,8 @@ body {
   }
 }
 
-/* How-it-works: a short accent rule drawn in under each step number,
-   the one other place this pass uses the ember accent, and only on
+/* How-it-works: a short accent rule drawn in under each step number, the
+   one other place this pass uses the terracotta accent, and only on
    scroll-in, not as a permanent block of color. */
 .step-rule {
   margin-top: 0.75rem;
@@ -171,4 +271,53 @@ body {
   .step-rule {
     transform: scaleX(0);
   }
+}
+
+/* District-style poster card: a real photograph leads, a bottom-up scrim
+   guarantees light text reads over it regardless of the photo's own
+   tones or the site's light/dark mode - the scrim is a fixed neutral
+   dark, not a theme token, because it's lighting a photograph, not the
+   page. Used for real, bookable events (Featured on the homepage), never
+   stock imagery standing in for the product itself. */
+.poster-card {
+  position: relative;
+  isolation: isolate;
+  background-size: cover;
+  background-position: center;
+}
+
+.poster-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(to top, rgba(10, 8, 6, 0.92) 0%, rgba(10, 8, 6, 0.55) 45%, rgba(10, 8, 6, 0.05) 75%);
+}
+
+.poster-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Horizontal rail: the "happening soon" strip scrolls on touch/trackpad
+   like a real app's carousel row, snapping each card into place, with no
+   visible scrollbar cluttering the chrome. Native scroll, not a JS
+   carousel library - no autoplay, nothing to pause for reduced motion. */
+.scroll-rail {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 0.25rem;
+}
+
+.scroll-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-rail > * {
+  scroll-snap-align: start;
+  flex-shrink: 0;
 }

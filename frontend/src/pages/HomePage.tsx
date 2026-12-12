@@ -1,37 +1,42 @@
-import { useRef } from 'react';
-import { Link } from 'react-router-dom';
+/*
+Photo credits — voluntary courtesy, NOT a license requirement. All images
+are CC0 / Public Domain / attribution-free; see
+src/assets/event-posters/CREDITS.html.txt for the full per-photo list.
+*/
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Search, Zap, Undo2, Settings2 } from 'lucide-react';
+import { Music, Users, Trophy, Drama, Clapperboard, ChevronDown, Undo2, Settings2, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import LightTunnel from '../components/LightTunnel';
-import { formatCurrency } from '../lib/eventHelpers';
+import { api, getErrorMessage } from '../lib/api';
+import { formatCurrency, formatDate } from '../lib/eventHelpers';
+import { BookingModal } from '../components/BookingModal';
+import type { Event } from '../types';
+import concertPhoto from '../assets/event-posters/concert.jpg';
+import conferencePhoto from '../assets/event-posters/conference.jpg';
+import sportsPhoto from '../assets/event-posters/sports.jpg';
+import theatrePhoto from '../assets/event-posters/theatre.jpg';
+import moviePhoto from '../assets/event-posters/movie.jpg';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const CAPABILITIES = [
-  {
-    icon: Search,
-    label: 'Search and filter',
-    description: 'By name, venue, category, date range, or price.',
-  },
-  {
-    icon: Zap,
-    label: 'Book instantly',
-    description: 'Pick a quantity, confirm, and seats update right away.',
-  },
-  {
-    icon: Undo2,
-    label: 'Cancel before it starts',
-    description: 'Change your mind and get your seats back, no questions asked.',
-  },
-  {
-    icon: Settings2,
-    label: 'Run it as an organizer',
-    description: 'Create events, edit details, and add seats from one place.',
-  },
+// Marketplace/directory pattern (Hero search > Categories > Featured
+// listings > Trust > CTA) in place of the generic hero-pitch +
+// feature-card-grid shape this page shipped with before - see
+// ui-ux-pro-max's `--design-system` output for an event marketplace, and
+// District (Zomato's movies/events/dining app) for the poster-forward,
+// photography-led card treatment below.
+const CATEGORIES = [
+  { value: 'concert', label: 'Concerts', icon: Music, photo: concertPhoto },
+  { value: 'conference', label: 'Conferences', icon: Users, photo: conferencePhoto },
+  { value: 'sports', label: 'Sports', icon: Trophy, photo: sportsPhoto },
+  { value: 'theatre', label: 'Theatre', icon: Drama, photo: theatrePhoto },
+  { value: 'movie', label: 'Movies', icon: Clapperboard, photo: moviePhoto },
 ];
+
+const CATEGORY_PHOTOS: Record<string, string> = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.photo]));
 
 const STEPS = [
   {
@@ -51,45 +56,90 @@ const STEPS = [
   },
 ];
 
+const TRUST_POINTS = [
+  { icon: Undo2, text: 'Cancel before an event starts and get your seats back - no questions asked.' },
+  { icon: Settings2, text: 'Organizer accounts create events and manage seats with no separate approval step.' },
+];
+
 const FAQS = [
   {
     question: 'Do I need an account to book tickets?',
     answer: 'Yes. Registering is free and takes a minute - you need an account to browse events, book, and manage your bookings.',
   },
   {
-    question: "Can I get my seats back if my plans change?",
-    answer: "Yes. Cancel any booking before the event starts and its tickets are returned to the event's seat count automatically.",
+    question: "What if I can't find the right event by browsing?",
+    answer: 'Type what you want in plain language on the Ask AI page - "concerts in Mumbai under ₹2,000" or "something this weekend" - and it turns that into real filters and searches the actual catalog. It never invents listings; if nothing matches, it says so.',
+  },
+  {
+    question: 'Can I get my seats back if my plans change?',
+    answer: "Yes, any time before the event starts. Cancel from My Bookings and those tickets are returned to the event's seat count immediately - no cancellation window, no fee, no support ticket.",
+  },
+  {
+    question: 'Is the price I see the price I pay?',
+    answer: "Yes. The price on an event's listing is the total per ticket - no convenience fee or booking charge added at checkout.",
   },
   {
     question: 'Can I run my own events?',
-    answer: 'Choose "Organizer" when you register to create events, update their details, and add seats - there\'s no separate approval step.',
+    answer: 'Choose "Organizer" when you register to create events, update their details, and add seats - there\'s no separate approval step or waiting period.',
   },
   {
     question: 'What kinds of events are on ClaimCheck?',
-    answer: 'Concerts, conferences, sports, and theatre - anything an organizer lists through the same event form.',
+    answer: 'Concerts, conferences, sports, theatre, and movies - anything an organizer lists through the same event form, shown to everyone the moment it goes up.',
   },
 ];
 
-const PREVIEW_EVENTS = [
-  {
-    name: 'Harbor Lights — Indie Night',
-    venue: 'The Crescent',
-    date: 'Sat, Jul 18 · 8:00 PM',
-    price: 1499,
-    status: '12 seats left',
-  },
-  {
-    name: 'Founders Summit 2027',
-    venue: 'Civic Hall',
-    date: 'Tue, Sep 9 · 9:00 AM',
-    price: 4999,
-    status: 'Sold out',
-  },
-];
+function FaqAccordion() {
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
+
+  return (
+    <div className="mt-8 flex flex-col gap-3">
+      {FAQS.map((faq, index) => {
+        const isOpen = openIndex === index;
+        return (
+          <div key={faq.question} className="reveal-item surface overflow-hidden rounded-2xl">
+            <button
+              type="button"
+              onClick={() => setOpenIndex(isOpen ? null : index)}
+              aria-expanded={isOpen}
+              className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left"
+            >
+              <span className="font-medium text-foreground">{faq.question}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {isOpen && <p className="px-5 pb-4 text-sm text-muted-foreground">{faq.answer}</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function HomePage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const pageRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  const [featured, setFeatured] = useState<Event[]>([]);
+  const [featuredError, setFeaturedError] = useState<string | null>(null);
+  const [bookingEvent, setBookingEvent] = useState<Event | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<Event[]>('/public/events/featured')
+      .then(({ data }) => {
+        if (!cancelled) setFeatured(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setFeaturedError(getErrorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useGSAP(
     () => {
@@ -101,14 +151,12 @@ export function HomePage() {
           { opacity: 1, y: 0, duration: 0.4, stagger: 0.06, ease: 'power2.out' },
         );
 
-        // Section headings and footer columns: a plain fade-up as each scrolls into view.
         ScrollTrigger.batch('.reveal-up', {
           start: 'top 85%',
           once: true,
           onEnter: (elements) => gsap.to(elements, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }),
         });
 
-        // Capability, step, and FAQ cards: the same fade-up, staggered within each section's batch.
         ScrollTrigger.batch('.reveal-item', {
           start: 'top 88%',
           once: true,
@@ -116,7 +164,6 @@ export function HomePage() {
             gsap.to(elements, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power2.out' }),
         });
 
-        // The accent rule under each step number, drawn in just after its step card lands.
         ScrollTrigger.batch('.step-rule', {
           start: 'top 88%',
           once: true,
@@ -126,121 +173,165 @@ export function HomePage() {
       });
       return () => mm.revert();
     },
-    { scope: pageRef },
+    { scope: pageRef, dependencies: [featured] },
   );
+
+  function handleSearch(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = query.trim();
+    navigate(trimmed ? `/events?name=${encodeURIComponent(trimmed)}` : '/events');
+  }
+
+  function handleBook(event: Event) {
+    if (user) {
+      setBookingEvent(event);
+    } else {
+      navigate('/register');
+    }
+  }
+
+  async function handleConfirmBooking(tickets: number) {
+    if (!bookingEvent) return;
+    await api.post(`/events/${bookingEvent.id}/book`, { tickets });
+    setBookingEvent(null);
+    setFeatured((prev) =>
+      prev.map((e) => (e.id === bookingEvent.id ? { ...e, seatsAvailable: e.seatsAvailable - tickets } : e)),
+    );
+  }
+
+  const heroEvent = featured[0];
 
   return (
     <div ref={pageRef} className="relative">
-      {/* Fixed, not absolute: this is the background for the whole page,
-          not just the hero - it stays put and covers the full viewport
-          regardless of scroll position or total page height. */}
-      <div className="fixed inset-0 -z-10">
-        <LightTunnel
-          cableColor="#fb923c"
-          pulseColor="#fb923c"
-          tunnelColor="#fb923c"
-          tunnelOpacity={0.12}
-          cableCount={40}
-          pulseDensity={0.35}
-          brightness={0.55}
-          glow={0.75}
-          opacity={0.85}
-          speed={0.08}
-          mouseInteraction
-          clickSurge
-        />
-      </div>
-      {/* A uniform scrim, not just behind the hero text: every section
-          below sits directly on the page background too, so all of them
-          need the same contrast guarantee against the animation. */}
-      <div className="fixed inset-0 -z-10 bg-background/75" />
+      {/* Hero: search-first, the way a real ticketing marketplace leads -
+          not a feature pitch. Category chips double as both navigation
+          and a concrete demonstration of what's on the platform. */}
+      <section className="relative py-16 sm:py-20">
+        <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
+          <h1 className="hero-in font-display text-4xl font-semibold leading-[1.05] text-foreground sm:text-6xl">
+            Find your next night out.
+          </h1>
+          <p className="hero-in mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
+            Concerts, conferences, sports, theatre, and movies - search what's on, then book your seats in a few taps.
+          </p>
 
-      <section className="relative overflow-hidden py-16 sm:py-24">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div>
-              <h1 className="hero-in font-display text-5xl font-semibold leading-[1.05] text-foreground">
-                Book tickets for the events worth marking on the calendar.
-              </h1>
-              <p className="hero-in mt-6 max-w-md text-lg text-muted-foreground">
-                ClaimCheck covers concerts, conferences, sports, and theatre. Browse what's on, book your seats, or
-                manage the show if you're the one running it.
-              </p>
+          <form
+            onSubmit={handleSearch}
+            className="hero-in surface-strong mx-auto mt-8 flex max-w-xl items-center gap-2 rounded-full p-2"
+          >
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by event name…"
+              aria-label="Search events by name"
+              className="w-full bg-transparent px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="shrink-0 cursor-pointer rounded-full bg-accent px-5 py-2.5 font-semibold text-on-accent transition-opacity hover:opacity-90"
+            >
+              Search
+            </button>
+          </form>
 
-              <div className="hero-in mt-8 flex flex-wrap items-center gap-4">
-                {user ? (
-                  <Link
-                    to="/events"
-                    className="cursor-pointer rounded-lg bg-accent px-5 py-3 font-semibold text-on-accent transition-opacity hover:opacity-90"
-                  >
-                    Go to your dashboard
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      to="/register"
-                      className="cursor-pointer rounded-lg bg-accent px-5 py-3 font-semibold text-on-accent transition-opacity hover:opacity-90"
-                    >
-                      Get started
-                    </Link>
-                    <Link
-                      to="/login"
-                      className="cursor-pointer rounded-lg px-5 py-3 font-medium text-foreground transition-colors hover:bg-muted"
-                    >
-                      I already have an account
-                    </Link>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="hero-in surface-strong overflow-hidden rounded-2xl">
-              <div className="marquee-lights" aria-hidden="true" />
-              <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
-                <span className="font-mono text-xs text-muted-foreground">claimcheck.app/events</span>
-              </div>
-              <div className="flex flex-col gap-3 p-4">
-                {PREVIEW_EVENTS.map((event) => (
-                  <div key={event.name} className="surface rounded-xl p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-display text-base font-semibold text-card-foreground">{event.name}</p>
-                        <p className="mt-0.5 text-sm text-muted-foreground">{event.venue}</p>
-                        <p className="text-sm text-muted-foreground">{event.date}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-display text-lg font-semibold tabular-nums text-card-foreground">
-                          {formatCurrency(event.price)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{event.status}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="hero-in mt-6 flex flex-wrap items-center justify-center gap-2">
+            {CATEGORIES.map((cat) => (
+              <Link
+                key={cat.value}
+                to={`/events?category=${cat.value}`}
+                className="surface flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <cat.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                {cat.label}
+              </Link>
+            ))}
           </div>
+
+          <Link
+            to="/ask-ai"
+            className="hero-in mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-secondary transition-opacity hover:opacity-80"
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+            Or just ask in plain language
+          </Link>
+
+          {!user && (
+            <p className="hero-in mt-6 text-sm text-muted-foreground">
+              New here?{' '}
+              <Link to="/register" className="font-medium text-accent-ink transition-opacity hover:opacity-80">
+                Create a free account
+              </Link>
+            </p>
+          )}
         </div>
       </section>
 
-      <section id="what-you-can-do" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">What you can do</h2>
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {CAPABILITIES.map((item) => (
-            <div key={item.label} className="reveal-item surface group flex gap-4 rounded-xl p-5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors duration-300 group-hover:bg-accent/15 group-hover:text-accent-ink">
-                <item.icon className="h-[18px] w-[18px]" strokeWidth={1.5} />
-              </span>
-              <div>
-                <h3 className="font-medium text-foreground">{item.label}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
-              </div>
+      {/* Featured events: real, live upcoming events from the public
+          endpoint, each as a District-style poster card - a real
+          category photograph leads, the scrim and overlaid type carry
+          the listing, not a flat text box. A horizontal rail rather than
+          a grid, the way District's own home screen scrolls each
+          category as a row of posters. The ticket-perforation signature
+          lives on the soonest card only - still used once. */}
+      {(heroEvent || featuredError) && (
+        <section className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">Happening soon</h2>
+
+          {featuredError ? (
+            <p className="reveal-up mt-4 text-sm text-muted-foreground">
+              Couldn't load featured events right now - see the full list on the Events page.
+            </p>
+          ) : (
+            <div className="reveal-item scroll-rail mt-6">
+              {featured.map((event, index) => (
+                <article
+                  key={event.id}
+                  className="poster-card flex h-80 w-72 shrink-0 flex-col justify-end overflow-hidden rounded-2xl p-5 sm:w-80"
+                  style={{ backgroundImage: `url(${CATEGORY_PHOTOS[event.category] ?? concertPhoto})` }}
+                >
+                  {index === 0 && <div className="absolute top-0 right-0 left-0 z-10 ticket-perforation" aria-hidden="true" />}
+                  <span className="w-fit rounded-full bg-background/80 px-2.5 py-1 text-xs font-medium tracking-wide text-foreground uppercase">
+                    {event.category}
+                  </span>
+                  <h3 className="mt-3 font-display text-xl font-semibold text-[#fffaf5]">{event.name}</h3>
+                  <p className="mt-1 text-sm text-[#fffaf5]/80">
+                    {event.city ? `${event.venue} · ${event.city}` : event.venue}
+                  </p>
+                  <p className="text-sm text-[#fffaf5]/80">{formatDate(event.dateTime)}</p>
+                  <div className="mt-4 flex items-center justify-between">
+                    <div>
+                      <p className="font-display text-lg font-semibold tabular-nums text-[#fffaf5]">
+                        {formatCurrency(event.price)}
+                      </p>
+                      <p className="text-xs text-[#fffaf5]/70">
+                        {event.seatsAvailable <= 0 ? 'Sold out' : `${event.seatsAvailable} seat(s) left`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={event.seatsAvailable <= 0}
+                      onClick={() => handleBook(event)}
+                      className="cursor-pointer rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                    >
+                      {event.seatsAvailable <= 0 ? 'Sold out' : 'Book'}
+                    </button>
+                  </div>
+                </article>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+          )}
 
-      <section id="how-it-works" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+          <Link
+            to="/events"
+            className="reveal-up mt-6 inline-block text-sm font-medium text-accent-ink transition-opacity hover:opacity-80"
+          >
+            See all events →
+          </Link>
+        </section>
+      )}
+
+      <section id="how-it-works" className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">How it works</h2>
         <div className="mt-8 grid grid-cols-1 gap-10 sm:grid-cols-3">
           {STEPS.map((step) => (
@@ -254,16 +345,33 @@ export function HomePage() {
         </div>
       </section>
 
-      <section id="questions" className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">Questions</h2>
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {FAQS.map((faq) => (
-            <div key={faq.question} className="reveal-item surface rounded-xl p-5">
-              <h3 className="font-medium text-foreground">{faq.question}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{faq.answer}</p>
-            </div>
-          ))}
+      {/* Trust + closing CTA, replacing the old 4-card capability grid -
+          two concrete, specific claims instead of a generic feature list,
+          landing directly on the one action that matters. */}
+      <section className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="reveal-up surface-strong flex flex-col items-start gap-8 rounded-3xl p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10">
+          <div className="flex flex-col gap-4">
+            {TRUST_POINTS.map((point) => (
+              <div key={point.text} className="flex items-start gap-3">
+                <point.icon className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" strokeWidth={1.75} />
+                <p className="text-sm text-foreground">{point.text}</p>
+              </div>
+            ))}
+          </div>
+          {!user && (
+            <Link
+              to="/register"
+              className="shrink-0 cursor-pointer rounded-full bg-accent px-6 py-3 font-semibold text-on-accent transition-opacity hover:opacity-90"
+            >
+              Create a free account
+            </Link>
+          )}
         </div>
+      </section>
+
+      <section id="questions" className="relative mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">Questions</h2>
+        <FaqAccordion />
       </section>
 
       <footer className="relative border-t border-border">
@@ -272,7 +380,7 @@ export function HomePage() {
             <div className="col-span-2 sm:col-span-1">
               <span className="font-display text-lg font-semibold text-foreground">ClaimCheck</span>
               <p className="mt-2 max-w-[220px] text-sm text-muted-foreground">
-                Ticket booking for concerts, conferences, sports, and theatre.
+                Ticket booking for concerts, conferences, sports, theatre, and movies.
               </p>
             </div>
 
@@ -296,14 +404,6 @@ export function HomePage() {
               <h3 className="text-sm font-medium text-foreground">Learn more</h3>
               <ul className="mt-3 flex flex-col gap-2 text-sm">
                 <li>
-                  <a
-                    href="#what-you-can-do"
-                    className="text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    What you can do
-                  </a>
-                </li>
-                <li>
                   <a href="#how-it-works" className="text-muted-foreground transition-colors hover:text-foreground">
                     How it works
                   </a>
@@ -313,16 +413,20 @@ export function HomePage() {
                     Questions
                   </a>
                 </li>
+                <li>
+                  <Link to="/events" className="text-muted-foreground transition-colors hover:text-foreground">
+                    All events
+                  </Link>
+                </li>
               </ul>
             </div>
 
             <div>
               <h3 className="text-sm font-medium text-foreground">Categories</h3>
               <ul className="mt-3 flex flex-col gap-2 text-sm text-muted-foreground">
-                <li>Concerts</li>
-                <li>Conferences</li>
-                <li>Sports</li>
-                <li>Theatre</li>
+                {CATEGORIES.map((cat) => (
+                  <li key={cat.value}>{cat.label}</li>
+                ))}
               </ul>
             </div>
           </div>
@@ -330,6 +434,10 @@ export function HomePage() {
           <div className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">© 2026 ClaimCheck</div>
         </div>
       </footer>
+
+      {bookingEvent && (
+        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onConfirm={handleConfirmBooking} />
+      )}
     </div>
   );
 }

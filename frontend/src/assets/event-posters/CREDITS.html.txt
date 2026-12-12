@@ -1,0 +1,12 @@
+<!--
+Photo credits — voluntary courtesy, NOT a license requirement.
+All images below are CC0 / Public Domain / attribution-free; none of this
+needs to appear on the rendered page. Keep it here in the source as a
+thank-you to the creators. Do not surface it as visible on-site attribution.
+
+concert.jpg: "Crowd People" by Anthony Delanoix (stocksnap, cc0 1.0) — https://stocksnap.io/photo/crowd-people-IUJP9OI22I
+conference.jpg: "Alan Schaaf, Imgur Founder, Wellington" by usembassynewzealand (rawpixel, cc0 1.0) — https://www.rawpixel.com/image/8733999/photo-image-public-domain-people-room
+sports.jpg: untitled stadium photo (rawpixel, cc0 1.0) — https://www.rawpixel.com/image/5958020/free-public-domain-cc0-photo
+theatre.jpg: "An empty auditorium with rows of black chairs facing a stage. The stage has a white screen, a lectern, and a black chair. The walls are decorated with stone bricks and wooden panels, and there is ambient lighting with a pink hue on the left side." by Nilo Velez (wordpress, cc0 1.0) — https://wordpress.org/photos/photo/4866659c0e/
+movie.jpg: "Movie theater seats" by Elijah Flores (originally Unsplash, hosted on Wikimedia Commons, cc0 1.0) — https://commons.wikimedia.org/wiki/File:Movie_theater_seats_(Unsplash).jpg
+-->

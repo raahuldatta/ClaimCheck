@@ -1,7 +1,16 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { Search, Zap, Undo2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/api';
+
+const HIGHLIGHTS = [
+  { icon: Search, text: 'Find events by name, venue, category, date, or price.' },
+  { icon: Zap, text: 'Book in a few taps - seats update the moment you confirm.' },
+  { icon: Undo2, text: "Change your mind and cancel anytime before it starts." },
+];
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -10,6 +19,30 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const tl = gsap.timeline();
+        tl.fromTo('.auth-in', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.06, ease: 'power2.out' }).fromTo(
+          '.auth-highlight',
+          { opacity: 0, x: -10 },
+          { opacity: 1, x: 0, duration: 0.35, stagger: 0.08, ease: 'power2.out' },
+          '-=0.15',
+        );
+        tl.fromTo(
+          '.auth-card',
+          { opacity: 0, scale: 0.96, y: 14 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.4, ease: 'power2.out' },
+          '-=0.3',
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: pageRef },
+  );
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -26,17 +59,45 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-[85vh] items-center justify-center px-4 py-12">
-      <div className="surface-strong w-full max-w-xl rounded-3xl p-8 sm:p-12">
+    <div
+      ref={pageRef}
+      className="mx-auto flex min-h-[85vh] max-w-6xl flex-col items-center gap-12 px-4 py-12 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-16 lg:py-20"
+    >
+      <div className="w-full max-w-lg text-center lg:w-1/2 lg:text-left">
+        <span className="auth-in surface inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm text-muted-foreground">
+          Concerts · Conferences · Sports · Theatre
+        </span>
+
+        <h1 className="auth-in mt-6 font-display text-4xl font-semibold leading-[1.1] text-foreground sm:text-5xl">
+          Welcome back to the show.
+        </h1>
+        <p className="auth-in mx-auto mt-4 max-w-md text-base text-muted-foreground lg:mx-0">
+          Log in to pick up where you left off - search what's on, book more seats, or manage the events you're
+          running.
+        </p>
+
+        <ul className="mt-8 flex flex-col gap-4">
+          {HIGHLIGHTS.map((item) => (
+            <li key={item.text} className="auth-highlight flex items-center justify-center gap-3 lg:justify-start">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-accent-ink">
+                <item.icon className="h-[16px] w-[16px]" strokeWidth={1.5} />
+              </span>
+              <span className="text-left text-sm text-muted-foreground">{item.text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="auth-card surface-strong w-full max-w-md rounded-3xl p-8 sm:p-10">
         <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-2xl font-semibold text-on-accent shadow-lg">
           C
         </div>
-        <h1 className="text-center font-display text-4xl font-semibold text-foreground">Welcome back</h1>
+        <h2 className="text-center font-display text-3xl font-semibold text-foreground">Log in</h2>
         <p className="mt-3 text-center text-base text-muted-foreground">
-          Log in to book tickets for upcoming events.
+          Enter your details to access your account.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-5" noValidate>
+        <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5" noValidate>
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">
               Email
@@ -76,7 +137,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="mt-2 cursor-pointer rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-on-accent shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-2 cursor-pointer rounded-full bg-accent px-4 py-3.5 text-base font-semibold text-on-accent shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? 'Logging in…' : 'Log in'}
           </button>

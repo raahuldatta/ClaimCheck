@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import type { Event } from '../types';
 import { getErrorMessage } from '../lib/api';
 import { formatCurrency } from '../lib/eventHelpers';
+import { prefersReducedMotion } from '../lib/motion';
 
 interface BookingModalProps {
   event: Event;
@@ -17,8 +18,9 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
   const [tickets, setTickets] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isClosingRef = useRef(false);
 
-  useGSAP(
+  const { contextSafe } = useGSAP(
     () => {
       // matchMedia skips the tween entirely under reduced-motion, so the
       // overlay/modal just render at their final (visible) state instead.
@@ -35,6 +37,21 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
     },
     { scope: overlayRef },
   );
+
+  // Mirrors the entrance: tweens out, then unmounts via the real onClose
+  // once the animation completes, instead of vanishing instantly.
+  const handleClose = contextSafe(() => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+
+    if (prefersReducedMotion()) {
+      onClose();
+      return;
+    }
+
+    gsap.to(modalRef.current, { opacity: 0, scale: 0.94, y: 12, duration: 0.2, ease: 'power2.in' });
+    gsap.to(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power2.in', onComplete: onClose });
+  });
 
   function clamp(value: number): number {
     return Math.min(Math.max(value, 1), event.seatsAvailable);
@@ -55,11 +72,11 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 backdrop-blur-sm px-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Book tickets for ${event.name}`}
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         ref={modalRef}
@@ -80,7 +97,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
               type="button"
               aria-label="Decrease tickets"
               onClick={() => setTickets((t) => clamp(t - 1))}
-              className="h-10 w-10 cursor-pointer rounded-lg border border-border text-lg font-semibold text-foreground transition-colors hover:bg-muted"
+              className="h-10 w-10 cursor-pointer rounded-full border border-border text-lg font-semibold text-foreground transition-colors hover:bg-muted"
             >
               −
             </button>
@@ -91,13 +108,13 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
               max={event.seatsAvailable}
               value={tickets}
               onChange={(e) => setTickets(clamp(Number(e.target.value) || 1))}
-              className="w-16 rounded-lg border border-border bg-muted px-2 py-2 text-center text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="w-16 rounded-xl border border-border bg-muted px-2 py-2 text-center text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
             <button
               type="button"
               aria-label="Increase tickets"
               onClick={() => setTickets((t) => clamp(t + 1))}
-              className="h-10 w-10 cursor-pointer rounded-lg border border-border text-lg font-semibold text-foreground transition-colors hover:bg-muted"
+              className="h-10 w-10 cursor-pointer rounded-full border border-border text-lg font-semibold text-foreground transition-colors hover:bg-muted"
             >
               +
             </button>
@@ -110,7 +127,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
         </p>
 
         {error && (
-          <p role="alert" className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <p role="alert" className="mt-3 rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
           </p>
         )}
@@ -118,8 +135,8 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
         <div className="mt-6 flex justify-end gap-3">
           <button
             type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-lg px-4 py-2 font-medium text-foreground transition-colors hover:bg-muted"
+            onClick={handleClose}
+            className="cursor-pointer rounded-full px-4 py-2 font-medium text-foreground transition-colors hover:bg-muted"
           >
             Cancel
           </button>
@@ -127,7 +144,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
             type="button"
             disabled={isSubmitting}
             onClick={handleConfirm}
-            className="cursor-pointer rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="cursor-pointer rounded-full bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? 'Booking…' : 'Confirm booking'}
           </button>

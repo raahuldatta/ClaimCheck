@@ -1,21 +1,53 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { useSearchParams } from 'react-router-dom';
 import { api, getErrorMessage } from '../lib/api';
 import type { Event, EventSearchParams } from '../types';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
 
-const CATEGORIES = ['concert', 'conference', 'sports', 'theatre'];
+const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'movie'];
+const SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = ['name', 'venue', 'city', 'category', 'minPrice', 'maxPrice'];
+
+// Seeds the filter form from the URL once, on first render - this is what
+// lets the homepage's search bar and category chips link straight into a
+// pre-filtered /events?category=... instead of landing on the unfiltered
+// list every time.
+function filtersFromSearchParams(params: URLSearchParams): EventSearchParams {
+  const filters: EventSearchParams = {};
+  for (const key of SEARCH_PARAM_KEYS) {
+    const value = params.get(key);
+    if (value) filters[key] = value;
+  }
+  return filters;
+}
 
 export function EventsPage() {
+  const [searchParams] = useSearchParams();
   const [events, setEvents] = useState<Event[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<EventSearchParams>({});
+  const [filters, setFilters] = useState<EventSearchParams>(() => filtersFromSearchParams(searchParams));
   const [bookingEvent, setBookingEvent] = useState<Event | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.events-in',
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.4, stagger: 0.06, ease: 'power2.out' },
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: pageRef },
+  );
 
   async function loadEvents(activeFilters: EventSearchParams) {
     setIsLoading(true);
@@ -34,7 +66,7 @@ export function EventsPage() {
   }
 
   useEffect(() => {
-    loadEvents({});
+    loadEvents(filters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -84,29 +116,39 @@ export function EventsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-3xl font-semibold text-foreground">Upcoming events</h1>
-      <p className="mt-1 text-muted-foreground">Find your next concert, conference, game, or show.</p>
+    <div ref={pageRef} className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <h1 className="events-in font-display text-3xl font-semibold text-foreground">Upcoming events</h1>
+      <p className="events-in mt-1 text-muted-foreground">Find your next concert, conference, game, or show.</p>
 
-      <form onSubmit={handleFilterSubmit} className="surface mt-6 grid grid-cols-2 gap-3 rounded-2xl p-4 sm:grid-cols-3 lg:grid-cols-6">
+      <form
+        onSubmit={handleFilterSubmit}
+        className="events-in surface mt-6 grid grid-cols-2 gap-3 rounded-2xl p-4 sm:grid-cols-3 lg:grid-cols-7"
+      >
         <input
           type="text"
           placeholder="Name"
           value={filters.name ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, name: e.target.value }))}
-          className="col-span-2 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground lg:col-span-1"
+          className="col-span-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground lg:col-span-1"
         />
         <input
           type="text"
           placeholder="Venue"
           value={filters.venue ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, venue: e.target.value }))}
-          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
+        />
+        <input
+          type="text"
+          placeholder="City"
+          value={filters.city ?? ''}
+          onChange={(e) => setFilters((f) => ({ ...f, city: e.target.value }))}
+          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
         />
         <select
           value={filters.category ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value || undefined }))}
-          className="cursor-pointer rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+          className="cursor-pointer rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
         >
           <option value="">All categories</option>
           {CATEGORIES.map((c) => (
@@ -120,34 +162,34 @@ export function EventsPage() {
           placeholder="Min price"
           value={filters.minPrice ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, minPrice: e.target.value || undefined }))}
-          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
         />
         <input
           type="number"
           placeholder="Max price"
           value={filters.maxPrice ?? ''}
           onChange={(e) => setFilters((f) => ({ ...f, maxPrice: e.target.value || undefined }))}
-          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
         />
         <div className="col-span-2 flex gap-2 sm:col-span-1 lg:col-span-1">
           <button
             type="submit"
-            className="w-full cursor-pointer rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
+            className="w-full cursor-pointer rounded-full bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
           >
             Search
           </button>
           <button
             type="button"
             onClick={handleFilterReset}
-            className="cursor-pointer rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            className="cursor-pointer rounded-full border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             Reset
           </button>
         </div>
       </form>
 
-      {notice && <p className="mt-4 rounded-md bg-muted px-3 py-2 text-sm text-foreground">{notice}</p>}
-      {error && <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+      {notice && <p className="mt-4 rounded-full bg-muted px-3 py-2 text-sm text-foreground">{notice}</p>}
+      {error && <p role="alert" className="mt-4 rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
       {isLoading ? (
         <p className="mt-10 text-center text-muted-foreground">Loading events…</p>

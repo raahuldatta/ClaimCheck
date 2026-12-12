@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ const event: Event = {
   eventCode: 'EV-1',
   name: 'Jazz Evening',
   venue: 'Blue Note',
+  city: 'Mumbai',
   category: 'concert',
   dateTime: new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString(),
   price: 20,
@@ -60,7 +61,9 @@ describe('BookingModal', () => {
     const onClose = vi.fn();
     render(<BookingModal event={event} onClose={onClose} onConfirm={vi.fn()} />);
 
+    // Closing plays a brief exit tween before unmounting, so onClose
+    // fires on the tween's onComplete rather than synchronously.
     await userEvent.click(screen.getByRole('dialog'));
-    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });

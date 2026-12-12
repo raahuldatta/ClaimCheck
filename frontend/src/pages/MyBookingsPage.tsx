@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
 import { api, getErrorMessage } from '../lib/api';
 import { formatCurrency, formatDate, hasEventStarted } from '../lib/eventHelpers';
 import type { Booking } from '../types';
@@ -8,6 +10,8 @@ export function MyBookingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   async function loadBookings() {
     setIsLoading(true);
@@ -26,6 +30,37 @@ export function MyBookingsPage() {
     loadBookings();
   }, []);
 
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.bookings-in',
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.4, stagger: 0.06, ease: 'power2.out' },
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: pageRef },
+  );
+
+  useGSAP(
+    () => {
+      if (bookings.length === 0) return undefined;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.booking-item',
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.4, stagger: 0.07, ease: 'power2.out' },
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: listRef, dependencies: [bookings] },
+  );
+
   async function handleCancel(bookingId: string) {
     setCancellingId(bookingId);
     setError(null);
@@ -40,12 +75,12 @@ export function MyBookingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-3xl font-semibold text-foreground">My bookings</h1>
-      <p className="mt-1 text-muted-foreground">Everything you've booked, confirmed and cancelled.</p>
+    <div ref={pageRef} className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <h1 className="bookings-in font-display text-3xl font-semibold text-foreground">My bookings</h1>
+      <p className="bookings-in mt-1 text-muted-foreground">Everything you've booked, confirmed and cancelled.</p>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p role="alert" className="mt-4 rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       )}
@@ -55,7 +90,7 @@ export function MyBookingsPage() {
       ) : bookings.length === 0 ? (
         <p className="mt-10 text-center text-muted-foreground">You haven't booked anything yet.</p>
       ) : (
-        <ul className="mt-6 flex flex-col gap-4">
+        <ul ref={listRef} className="mt-6 flex flex-col gap-4">
           {bookings.map((booking) => {
             const hasStarted = hasEventStarted(booking.event.dateTime);
             const canCancel = booking.status === 'CONFIRMED' && !hasStarted;
@@ -63,7 +98,7 @@ export function MyBookingsPage() {
             return (
               <li
                 key={booking.id}
-                className="surface flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between"
+                className="booking-item surface flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <p className="font-display text-lg font-semibold text-card-foreground">{booking.event.name}</p>
@@ -78,7 +113,7 @@ export function MyBookingsPage() {
 
                 <div className="flex items-center gap-3">
                   <span
-                    className={`rounded-md bg-muted px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-full bg-muted px-2.5 py-1 text-xs font-medium ${
                       booking.status === 'CONFIRMED' ? 'text-foreground' : 'text-muted-foreground'
                     }`}
                   >
@@ -90,7 +125,7 @@ export function MyBookingsPage() {
                       type="button"
                       disabled={cancellingId === booking.id}
                       onClick={() => handleCancel(booking.id)}
-                      className="cursor-pointer rounded-lg border border-destructive px-3 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="cursor-pointer rounded-full border border-destructive px-3 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {cancellingId === booking.id ? 'Cancelling…' : 'Cancel'}
                     </button>
