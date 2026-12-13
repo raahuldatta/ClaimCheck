@@ -324,13 +324,13 @@ require the token's user to have the `ADMIN` role.
 | | |
 |---|---|
 | **Login** | **Register** |
-| ![Login](docs/screenshots/login.jpg) | ![Register](docs/screenshots/register.jpg) |
+| ![Login](docs/screenshots/login-v2.jpg) | ![Register](docs/screenshots/register-v2.jpg) |
 | **Events dashboard** | **Search filters** |
-| ![Events dashboard](docs/screenshots/events-dashboard.jpg) | ![Search filters](docs/screenshots/events-search.jpg) |
+| ![Events dashboard](docs/screenshots/events-dashboard-v2.jpg) | ![Search filters](docs/screenshots/events-search-v2.jpg) |
 | **Booking modal** | **My Bookings** |
-| ![Booking modal](docs/screenshots/booking-modal.jpg) | ![My Bookings](docs/screenshots/my-bookings.jpg) |
+| ![Booking modal](docs/screenshots/booking-modal-v2.jpg) | ![My Bookings](docs/screenshots/my-bookings-v2.jpg) |
 | **Admin: manage events** | |
-| ![Admin events](docs/screenshots/admin-events.jpg) | |
+| ![Admin events](docs/screenshots/admin-events-v2.jpg) | |
 
 ## My AI Usage
 
