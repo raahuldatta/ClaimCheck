@@ -27,8 +27,12 @@ export class TavilyNotConfiguredError extends Error {}
 
 export class TavilySearchError extends Error {}
 
+function getApiKey(): string | undefined {
+  return process.env.TAVILY_API_KEY || process.env.TAVILY_API;
+}
+
 export function isTavilyConfigured(): boolean {
-  return Boolean(process.env.TAVILY_API_KEY);
+  return Boolean(getApiKey());
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -78,7 +82,7 @@ export async function searchWeb(
   query: string,
   searchDepth: TavilySearchDepth = 'basic',
 ): Promise<WebSearchResponse> {
-  const apiKey = process.env.TAVILY_API_KEY;
+  const apiKey = getApiKey();
   if (!apiKey) {
     throw new TavilyNotConfiguredError('TAVILY_API_KEY is not set');
   }

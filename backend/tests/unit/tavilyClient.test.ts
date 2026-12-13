@@ -2,10 +2,12 @@ import { searchWeb, TavilyNotConfiguredError } from '../../src/lib/tavilyClient'
 
 const originalFetch = global.fetch;
 const originalApiKey = process.env.TAVILY_API_KEY;
+const originalLegacyApiKey = process.env.TAVILY_API;
 
 describe('Tavily Search client', () => {
   beforeEach(() => {
     process.env.TAVILY_API_KEY = 'test-tavily-key';
+    delete process.env.TAVILY_API;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -36,6 +38,8 @@ describe('Tavily Search client', () => {
     global.fetch = originalFetch;
     if (originalApiKey === undefined) delete process.env.TAVILY_API_KEY;
     else process.env.TAVILY_API_KEY = originalApiKey;
+    if (originalLegacyApiKey === undefined) delete process.env.TAVILY_API;
+    else process.env.TAVILY_API = originalLegacyApiKey;
   });
 
   it('returns source-linked results and filters unsafe or duplicate URLs', async () => {
@@ -62,8 +66,19 @@ describe('Tavily Search client', () => {
     });
   });
 
+  it('accepts the existing TAVILY_API environment variable as a fallback', async () => {
+    delete process.env.TAVILY_API_KEY;
+    process.env.TAVILY_API = 'legacy-tavily-key';
+
+    await searchWeb('conference venues in Seattle');
+
+    const [, options] = jest.mocked(global.fetch).mock.calls[0];
+    expect(JSON.parse(String(options?.body)).api_key).toBe('legacy-tavily-key');
+  });
+
   it('fails explicitly when the API key is missing', async () => {
     delete process.env.TAVILY_API_KEY;
+    delete process.env.TAVILY_API;
 
     await expect(searchWeb('concerts in Mumbai')).rejects.toBeInstanceOf(TavilyNotConfiguredError);
     expect(global.fetch).not.toHaveBeenCalled();
