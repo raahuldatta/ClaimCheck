@@ -6,6 +6,8 @@ import {
   createEventHandler,
   deleteEventHandler,
   listEventsHandler,
+  listSeatsHandler,
+  nearbyEventsHandler,
   searchEventsHandler,
   updateEventHandler,
 } from '../controllers/eventController';
@@ -17,7 +19,9 @@ eventRoutes.use(authenticate);
 
 eventRoutes.post('/', requireAdmin, createEventHandler);
 eventRoutes.get('/search', searchEventsHandler);
+eventRoutes.get('/nearby', nearbyEventsHandler);
 eventRoutes.get('/', listEventsHandler);
+eventRoutes.get('/:id/seats', listSeatsHandler);
 eventRoutes.put('/:id', requireAdmin, updateEventHandler);
 eventRoutes.delete('/:id', requireAdmin, deleteEventHandler);
 eventRoutes.post('/:id/add-seats', requireAdmin, addSeatsHandler);

@@ -99,4 +99,32 @@ describe('POST /api/bookings/:id/cancel', () => {
 
     expect(res.status).toBe(404);
   });
+
+  it('releases a seat booking\'s specific seats back to AVAILABLE', async () => {
+    const { token, userId } = await createUserAndToken(Role.USER, 'owner');
+    const event = await prisma.event.create({
+      data: {
+        eventCode: `CANCEL-SEAT-${Math.random().toString(36).slice(2)}`,
+        name: 'Seated Movie',
+        venue: 'Venue',
+        category: 'movie',
+        dateTime: new Date('2027-01-01T00:00:00.000Z'),
+        price: 400,
+        seatsAvailable: 8,
+      },
+    });
+    const seat = await prisma.seat.create({
+      data: { eventId: event.id, section: null, row: 'A', number: 1, tier: 'standard', price: 400 },
+    });
+    const booking = await prisma.booking.create({
+      data: { userId, eventId: event.id, tickets: 1, totalPrice: 400 },
+    });
+    await prisma.seat.update({ where: { id: seat.id }, data: { status: 'BOOKED', bookingId: booking.id } });
+
+    const res = await request(app).post(`/api/bookings/${booking.id}/cancel`).set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    const releasedSeat = await prisma.seat.findUnique({ where: { id: seat.id } });
+    expect(releasedSeat).toMatchObject({ status: 'AVAILABLE', bookingId: null });
+  });
 });

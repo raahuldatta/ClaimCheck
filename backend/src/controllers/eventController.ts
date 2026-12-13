@@ -21,6 +21,16 @@ export async function searchEventsHandler(req: Request, res: Response): Promise<
   res.status(200).json(events);
 }
 
+export async function nearbyEventsHandler(req: Request, res: Response): Promise<void> {
+  const events = await eventService.findNearbyEvents(req.query as eventService.NearbyEventQuery);
+  res.status(200).json(events);
+}
+
+export async function listSeatsHandler(req: Request, res: Response): Promise<void> {
+  const seats = await eventService.listSeatsForEvent(req.params.id as string);
+  res.status(200).json(seats);
+}
+
 export async function updateEventHandler(req: Request, res: Response): Promise<void> {
   const event = await eventService.updateEvent(req.params.id as string, req.body);
   res.status(200).json(event);

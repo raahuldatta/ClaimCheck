@@ -4,6 +4,7 @@ import { app } from '../../src/app';
 import { resetDb } from '../helpers/resetDb';
 import { prisma } from '../../src/lib/prisma';
 import { createUserAndToken } from '../helpers/testAuth';
+import { generateSeatLayout } from '../../src/lib/seatLayout';
 
 async function createEvent(overrides: Partial<{ seatsAvailable: number; price: number; dateTime: Date }> = {}) {
   return prisma.event.create({
@@ -17,6 +18,24 @@ async function createEvent(overrides: Partial<{ seatsAvailable: number; price: n
       seatsAvailable: overrides.seatsAvailable ?? 100,
     },
   });
+}
+
+async function createSeatedEvent(seatsAvailable = 10, price = 400) {
+  const event = await prisma.event.create({
+    data: {
+      eventCode: `SEATBOOK-${Math.random().toString(36).slice(2)}`,
+      name: 'Seated Movie',
+      venue: 'Venue',
+      category: 'movie',
+      dateTime: new Date('2027-01-01T00:00:00.000Z'),
+      price,
+      seatsAvailable,
+    },
+  });
+  const blueprint = generateSeatLayout('movie', seatsAvailable, price)!;
+  await prisma.seat.createMany({ data: blueprint.map((seat) => ({ ...seat, eventId: event.id })) });
+  const seats = await prisma.seat.findMany({ where: { eventId: event.id }, orderBy: [{ row: 'asc' }, { number: 'asc' }] });
+  return { event, seats };
 }
 
 describe('POST /api/events/:id/book', () => {
@@ -126,5 +145,88 @@ describe('POST /api/events/:id/book', () => {
 
     const finalEvent = await prisma.event.findUnique({ where: { id: event.id } });
     expect(finalEvent?.seatsAvailable).toBe(0);
+  });
+});
+
+describe('POST /api/events/:id/book with seatIds (movie/sports seat picker)', () => {
+  beforeEach(async () => {
+    await resetDb();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('books the specific selected seats, marking them BOOKED and pricing by seat', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'buyer');
+    const { event, seats } = await createSeatedEvent(20, 400);
+    const chosen = seats.slice(0, 2);
+
+    const res = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ seatIds: chosen.map((s) => s.id) });
+
+    expect(res.status).toBe(201);
+    expect(res.body.tickets).toBe(2);
+    expect(res.body.totalPrice).toBe(chosen[0].price + chosen[1].price);
+
+    const bookedSeats = await prisma.seat.findMany({ where: { id: { in: chosen.map((s) => s.id) } } });
+    expect(bookedSeats.every((s) => s.status === 'BOOKED' && s.bookingId === res.body.id)).toBe(true);
+
+    const updatedEvent = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(updatedEvent?.seatsAvailable).toBe(18);
+  });
+
+  it('rejects a seat id that does not belong to this event with 404', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'buyer');
+    const { event: eventA } = await createSeatedEvent(5, 400);
+    const { seats: seatsB } = await createSeatedEvent(5, 400);
+
+    const res = await request(app)
+      .post(`/api/events/${eventA.id}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ seatIds: [seatsB[0].id] });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('rejects an empty seatIds array with 400', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'buyer');
+    const { event } = await createSeatedEvent(5, 400);
+
+    const res = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ seatIds: [] });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('never double-books a seat when two bookings race for the same seat', async () => {
+    const { token: tokenA } = await createUserAndToken(Role.USER, 'racer-a');
+    const { token: tokenB } = await createUserAndToken(Role.USER, 'racer-b');
+    const { event, seats } = await createSeatedEvent(5, 400);
+    const seatId = seats[0].id;
+
+    const [resA, resB] = await Promise.all([
+      request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ seatIds: [seatId] }),
+      request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ seatIds: [seatId] }),
+    ]);
+
+    const statuses = [resA.status, resB.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
+    const finalSeat = await prisma.seat.findUnique({ where: { id: seatId } });
+    expect(finalSeat?.status).toBe('BOOKED');
+
+    const finalEvent = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(finalEvent?.seatsAvailable).toBe(4);
   });
 });

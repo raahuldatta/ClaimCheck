@@ -4,6 +4,10 @@ import { app } from '../../src/app';
 import { resetDb } from '../helpers/resetDb';
 import { prisma } from '../../src/lib/prisma';
 import { createUserAndToken } from '../helpers/testAuth';
+import * as tmdbClient from '../../src/lib/tmdbClient';
+
+jest.mock('../../src/lib/tmdbClient');
+const mockSearchMovie = tmdbClient.searchMovie as jest.MockedFunction<typeof tmdbClient.searchMovie>;
 
 const validEvent = {
   eventCode: 'ROCK-2027-01',
@@ -18,6 +22,7 @@ const validEvent = {
 describe('POST /api/events', () => {
   beforeEach(async () => {
     await resetDb();
+    mockSearchMovie.mockReset();
   });
 
   afterAll(async () => {
@@ -125,5 +130,83 @@ describe('POST /api/events', () => {
       .send({ ...validEvent, seatsAvailable: -1 });
 
     expect(res.status).toBe(400);
+  });
+
+  it('fetches poster/overview/rating from TMDB for a movie event', async () => {
+    const { token } = await createUserAndToken(Role.ADMIN, 'admin');
+    mockSearchMovie.mockResolvedValue({
+      posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
+      backdropUrl: null,
+      overview: 'A thrilling movie.',
+      rating: 7.2,
+      voteCount: 1200,
+      popularity: 85.3,
+      genres: 'Action, Adventure',
+      runtimeMinutes: 150,
+      releaseDate: '2026-12-15',
+      tagline: 'Meet your doom.',
+      originalTitle: 'Avengers: Doomsday',
+      originalLanguage: 'en',
+      status: 'Released',
+      imdbId: 'tt1234567',
+      directorName: null,
+      directorPhotoUrl: null,
+      cast: [],
+    });
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...validEvent, eventCode: 'MOV-TMDB-1', category: 'movie', name: 'Avengers: Doomsday' });
+
+    expect(res.status).toBe(201);
+    expect(mockSearchMovie).toHaveBeenCalledWith('Avengers: Doomsday');
+    expect(res.body).toMatchObject({
+      posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
+      overview: 'A thrilling movie.',
+      tmdbRating: 7.2,
+      tmdbGenres: 'Action, Adventure',
+      runtimeMinutes: 150,
+      releaseDate: '2026-12-15',
+      tagline: 'Meet your doom.',
+    });
+  });
+
+  it('leaves poster/overview/rating null when TMDB has no match, without failing creation', async () => {
+    const { token } = await createUserAndToken(Role.ADMIN, 'admin');
+    mockSearchMovie.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...validEvent, eventCode: 'MOV-TMDB-2', category: 'movie', name: 'A Totally Made-Up Movie' });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ posterUrl: null, overview: null, tmdbRating: null });
+  });
+
+  it('leaves poster/overview/rating null, without failing creation, when the TMDB lookup throws', async () => {
+    const { token } = await createUserAndToken(Role.ADMIN, 'admin');
+    mockSearchMovie.mockRejectedValue(new Error('network error'));
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...validEvent, eventCode: 'MOV-TMDB-3', category: 'movie', name: 'Any Movie' });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ posterUrl: null, overview: null, tmdbRating: null });
+  });
+
+  it('never calls TMDB for a non-movie category', async () => {
+    const { token } = await createUserAndToken(Role.ADMIN, 'admin');
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...validEvent, eventCode: 'MOV-TMDB-4', category: 'concert' });
+
+    expect(res.status).toBe(201);
+    expect(mockSearchMovie).not.toHaveBeenCalled();
   });
 });
