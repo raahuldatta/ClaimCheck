@@ -1,6 +1,6 @@
 const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
 const DEFAULT_MODEL = 'openai/gpt-oss-20b';
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 8_000;
 
 export interface ChatMessage {
   role: 'system' | 'user';
@@ -44,7 +44,13 @@ export async function chatComplete(messages: ChatMessage[]): Promise<string> {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({ model, messages, temperature: 0 }),
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0,
+        max_tokens: 300,
+        response_format: { type: 'json_object' },
+      }),
       signal: controller.signal,
     });
 

@@ -5,14 +5,9 @@ import { prisma } from '../../src/lib/prisma';
 import { createUserAndToken } from '../helpers/testAuth';
 import { Role } from '@prisma/client';
 import * as llmClient from '../../src/lib/llmClient';
-import * as allEventsClient from '../../src/lib/allEventsClient';
 
 jest.mock('../../src/lib/llmClient');
-jest.mock('../../src/lib/allEventsClient');
 const mockChatComplete = llmClient.chatComplete as jest.MockedFunction<typeof llmClient.chatComplete>;
-const mockFetchExternal = allEventsClient.fetchExternalEvents as jest.MockedFunction<
-  typeof allEventsClient.fetchExternalEvents
->;
 
 async function seedEvents() {
   await prisma.event.createMany({
@@ -55,8 +50,6 @@ describe('POST /api/ai/ask', () => {
   beforeEach(async () => {
     await resetDb();
     mockChatComplete.mockReset();
-    mockFetchExternal.mockReset();
-    mockFetchExternal.mockResolvedValue([]);
   });
 
   afterAll(async () => {
@@ -180,23 +173,13 @@ describe('POST /api/ai/ask', () => {
     expect(res.body.reply).toMatch(/couldn't find/i);
   });
 
-  it('supplements thin local results with AllEvents.in for a named city', async () => {
+  it('supplements thin local results with AI-suggested ideas for a named city', async () => {
     const { token } = await createUserAndToken(Role.USER, 'user');
     await seedEvents(); // Mumbai has 2 local events - below the thin-results threshold
-    mockChatComplete.mockResolvedValue('{"city": "Mumbai"}');
-    mockFetchExternal.mockResolvedValue([
-      {
-        externalId: 'ext-1',
-        name: 'Live Jazz Night',
-        url: 'https://allevents.in/mumbai/live-jazz-night/ext-1',
-        venue: 'Blue Frog',
-        city: 'Mumbai',
-        startAt: '2027-01-01T20:00:00+05:30',
-        category: 'concerts',
-        priceLabel: 'INR 500',
-        isFree: false,
-      },
-    ]);
+    mockChatComplete.mockResolvedValueOnce('{"city": "Mumbai"}');
+    mockChatComplete.mockResolvedValueOnce(
+      '[{"name": "Weekend jazz night", "venue": "a downtown live-music bar", "category": "concert"}]',
+    );
 
     const res = await request(app)
       .post('/api/ai/ask')
@@ -204,13 +187,13 @@ describe('POST /api/ai/ask', () => {
       .send({ message: 'what events are happening in Mumbai?' });
 
     expect(res.status).toBe(200);
-    expect(mockFetchExternal).toHaveBeenCalledWith({ city: 'Mumbai', category: undefined });
-    expect(res.body.externalEvents).toHaveLength(1);
-    expect(res.body.externalEvents[0].name).toBe('Live Jazz Night');
-    expect(res.body.reply).toMatch(/AllEvents\.in/);
+    expect(mockChatComplete).toHaveBeenCalledTimes(2);
+    expect(res.body.suggestedEvents).toHaveLength(1);
+    expect(res.body.suggestedEvents[0].name).toBe('Weekend jazz night');
+    expect(res.body.reply).toMatch(/not confirmed/i);
   });
 
-  it('does not spend an AllEvents credit when local results already meet the threshold', async () => {
+  it('does not ask for suggestions when local results already meet the threshold', async () => {
     const { token } = await createUserAndToken(Role.USER, 'user');
     await seedEvents();
     await prisma.event.create({
@@ -234,11 +217,11 @@ describe('POST /api/ai/ask', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.events.length).toBeGreaterThanOrEqual(3);
-    expect(mockFetchExternal).not.toHaveBeenCalled();
-    expect(res.body.externalEvents).toEqual([]);
+    expect(mockChatComplete).toHaveBeenCalledTimes(1);
+    expect(res.body.suggestedEvents).toEqual([]);
   });
 
-  it('does not call AllEvents when the query has no city', async () => {
+  it('does not ask for suggestions when the query has no city', async () => {
     const { token } = await createUserAndToken(Role.USER, 'user');
     mockChatComplete.mockResolvedValue('{"category": "concert"}');
 
@@ -248,6 +231,6 @@ describe('POST /api/ai/ask', () => {
       .send({ message: 'any concerts anywhere?' });
 
     expect(res.status).toBe(200);
-    expect(mockFetchExternal).not.toHaveBeenCalled();
+    expect(mockChatComplete).toHaveBeenCalledTimes(1);
   });
 });

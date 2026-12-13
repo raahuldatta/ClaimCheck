@@ -1,13 +1,12 @@
 import { Event } from '@prisma/client';
 import { chatComplete, AiNotConfiguredError } from '../lib/llmClient';
-import { fetchExternalEvents, ExternalEvent } from '../lib/allEventsClient';
 import { searchEvents, EventSearchFilters } from './eventService';
 import { ServiceUnavailableError } from '../utils/errors';
 
-/** Below this many local matches, a named-city query is worth spending an
-    AllEvents credit on to supplement with real external listings - the
-    trial key only has a small allowance, so this isn't called on every
-    query, only when the local catalog genuinely has little to offer. */
+/** Below this many local matches, a named-city query is worth a second
+    model call to suggest the kind of thing that city is known for -
+    not spent on every query, only when the local catalog genuinely has
+    little to offer. */
 const THIN_RESULTS_THRESHOLD = 3;
 
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'movie'];
@@ -34,6 +33,76 @@ function extractJsonObject(raw: string): Record<string, unknown> | undefined {
     return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** Same tolerance as extractJsonObject, but for the array the suggestion
+    prompt below asks for. */
+function extractJsonArray(raw: string): unknown[] | undefined {
+  const match = raw.match(/\[[\s\S]*\]/);
+  if (!match) return undefined;
+  try {
+    const parsed = JSON.parse(match[0]);
+    return Array.isArray(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A plausible event idea for a city, from the model's general knowledge -
+    NOT a real, confirmed, or bookable listing. There is no live external
+    data source behind this; it exists purely so a named-city query that
+    the local catalog can't answer still gets a useful, honestly-labelled
+    reply instead of a flat "nothing found". */
+export interface SuggestedEvent {
+  name: string;
+  venue: string;
+  category: string | null;
+}
+
+function suggestionSystemPrompt(): string {
+  return [
+    "You suggest the KIND of event someone might look for in a city, for a ticket-booking app's chat assistant that has no live listings or internet access - general knowledge only, nothing confirmed as actually scheduled.",
+    'Return a JSON array of up to 3 objects, each with exactly these fields: "name" (a short, generic event idea, e.g. "Weekend jazz night" or "Local marathon" - never a specific brand name, venue chain, or a claim that a named act is performing), "venue" (a generic venue type, e.g. "a downtown live-music bar", never a specific named business), "category" (one of concert, conference, sports, theatre, movie, or null if none fits).',
+    'If you have no reasonable, honest suggestion for this city, return [].',
+    'Respond with ONLY the JSON array - no prose, no markdown code fences, no explanation.',
+  ].join(' ');
+}
+
+function toSuggestedEvents(raw: string): SuggestedEvent[] {
+  const arr = extractJsonArray(raw);
+  if (!arr) return [];
+  const suggestions: SuggestedEvent[] = [];
+  for (const item of arr) {
+    if (typeof item !== 'object' || item === null) continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.name !== 'string' || !obj.name.trim()) continue;
+    if (typeof obj.venue !== 'string' || !obj.venue.trim()) continue;
+    const category =
+      typeof obj.category === 'string' && CATEGORIES.includes(obj.category.toLowerCase())
+        ? obj.category.toLowerCase()
+        : null;
+    suggestions.push({ name: obj.name.trim(), venue: obj.venue.trim(), category });
+    if (suggestions.length === 3) break;
+  }
+  return suggestions;
+}
+
+/** Asks the model for plausible event ideas for a city - see SuggestedEvent
+    for why these are suggestions, not listings. Swallows any failure to []
+    (but logs it) since this is a nice-to-have on top of the local search,
+    never something the request should fail over. */
+async function suggestEventsForCity(city: string, category: string | undefined): Promise<SuggestedEvent[]> {
+  try {
+    const raw = await chatComplete([
+      { role: 'system', content: suggestionSystemPrompt() },
+      { role: 'user', content: category ? `${category} events in ${city}` : `events in ${city}` },
+    ]);
+    return toSuggestedEvents(raw);
+  } catch (err) {
+    if (err instanceof AiNotConfiguredError) return [];
+    console.error('[askAboutEvents] suggestEventsForCity failed, continuing with local results only:', err);
+    return [];
   }
 }
 
@@ -97,23 +166,36 @@ function buildReply(filters: EventSearchFilters, events: Event[]): string {
   return `Found ${count} ${scope}: ${names.join(', ')}${more}.`;
 }
 
-function describeExternal(cityOrNull: string | undefined, externalEvents: ExternalEvent[]): string {
-  if (externalEvents.length === 0) return '';
-  const names = externalEvents.slice(0, 3).map((e) => e.name);
-  const more = externalEvents.length > names.length ? ` and ${externalEvents.length - names.length} more` : '';
-  return ` I also found ${externalEvents.length} real ${pluralize('event', externalEvents.length)} happening in ${
+function describeSuggestions(cityOrNull: string | undefined, suggestions: SuggestedEvent[]): string {
+  if (suggestions.length === 0) return '';
+  const names = suggestions.map((s) => `${s.name} (${s.venue})`);
+  return ` I don't have confirmed listings for ${
     cityOrNull ?? 'that area'
-  } right now via AllEvents.in: ${names.join(', ')}${more}.`;
+  }, but you could typically find things like: ${names.join('; ')}. Not confirmed or bookable - just ideas.`;
 }
 
 export interface AskResult {
   reply: string;
   filters: EventSearchFilters;
   events: Event[];
-  externalEvents: ExternalEvent[];
+  suggestedEvents: SuggestedEvent[];
 }
 
+const AI_CACHE_TTL_MS = 60_000;
+const aiCache = new Map<string, { expiresAt: number; result: AskResult }>();
+
 export async function askAboutEvents(message: string): Promise<AskResult> {
+  const cacheKey = message.trim().toLowerCase();
+  if (process.env.NODE_ENV !== 'test') {
+    const cached = aiCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.result;
+    if (cached) aiCache.delete(cacheKey);
+    if (aiCache.size >= 100) {
+      const oldestKey = aiCache.keys().next().value as string | undefined;
+      if (oldestKey) aiCache.delete(oldestKey);
+    }
+  }
+
   let filters: EventSearchFilters = {};
   let understood = true;
 
@@ -134,26 +216,28 @@ export async function askAboutEvents(message: string): Promise<AskResult> {
     }
     // Upstream hiccup (timeout, 5xx): degrade to an unfiltered search
     // rather than failing the request outright - still genuinely useful,
-    // just less targeted.
+    // just less targeted. Logged (not swallowed silently) so a real
+    // provider failure is diagnosable instead of just looking like a bad
+    // reply.
+    console.error('[askAboutEvents] chatComplete failed, degrading to unfiltered search:', err);
     understood = false;
   }
 
   const events = await searchEvents(filters);
 
-  let externalEvents: ExternalEvent[] = [];
+  let suggestedEvents: SuggestedEvent[] = [];
   if (filters.city && events.length < THIN_RESULTS_THRESHOLD) {
-    try {
-      externalEvents = await fetchExternalEvents({ city: filters.city, category: filters.category });
-    } catch {
-      // Not configured, over quota, or the provider hiccuped - Ask AI
-      // still works fine on local results alone.
-    }
+    suggestedEvents = await suggestEventsForCity(filters.city, filters.category);
   }
 
   const baseReply = understood
     ? buildReply(filters, events)
     : `I had trouble understanding that precisely, so here's what's coming up. ${buildReply({}, events)}`;
-  const reply = baseReply + describeExternal(filters.city, externalEvents);
+  const reply = baseReply + describeSuggestions(filters.city, suggestedEvents);
 
-  return { reply, filters, events, externalEvents };
+  const result = { reply, filters, events, suggestedEvents };
+  if (process.env.NODE_ENV !== 'test') {
+    aiCache.set(cacheKey, { expiresAt: Date.now() + AI_CACHE_TTL_MS, result });
+  }
+  return result;
 }
