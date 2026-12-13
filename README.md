@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-Built test-first with <b>Jest + Supertest</b> on the backend and <b>Vitest + React Testing Library</b> on the frontend, backed by SQLite (via <b>Prisma ORM</b>), authenticated with <b>JWT</b>, and wired to <b>Stripe</b>, <b>TMDB</b>, and an OpenAI-compatible LLM for natural-language search.
+Built test-first with <b>Jest + Supertest</b> on the backend and <b>Vitest + React Testing Library</b> on the frontend, backed by SQLite/<b>Turso</b> (via <b>Prisma ORM</b>'s libSQL driver adapter), authenticated with <b>JWT</b>, deployed on <b>Vercel</b>, and wired to <b>Stripe</b>, <b>TMDB</b>, and an OpenAI-compatible LLM for natural-language search.
 </p>
 
 </div>
@@ -133,6 +133,18 @@ Glassmorphism throughout (`.surface` / `.surface-strong` utility classes) — a 
 
 ## <img src="https://img.shields.io/badge/-System%20Architecture-8B5CF6?style=flat-square"/>
 
+<div align="center">
+
+**🖱️ [Open the interactive architecture diagram →](https://claude.ai/artifact/Cfi2WwKAmWYggmzs1VrEKD)**
+
+Click any component — client, Vercel hosting, the service layer, Stripe, the data layer — for what it does and the actual mechanism behind it (the race-safe seat booking, the two ways a Stripe payment gets confirmed). Also committed in the repo at [`docs/architecture.html`](docs/architecture.html) — open it in any browser, no server needed.
+
+</div>
+
+<br/>
+
+The static version below is the same map, for anyone reading this on GitHub mobile or offline:
+
 ```
                          HTTP request
                               │
@@ -188,7 +200,7 @@ Glassmorphism throughout (`.surface` / `.surface-strong` utility classes) — a 
 | Frontend | React 19 + Vite + Tailwind CSS v4 | SPA, React Router, GSAP + framer-motion for motion |
 | Backend / API | Express 5 (TypeScript) | Routes → controllers → services → Prisma, strictly layered |
 | Auth | JWT (`jsonwebtoken`) + bcrypt | Stateless bearer tokens; hashed passwords and reset/verify tokens |
-| Database | SQLite via Prisma ORM | One `datasource` line from being Postgres-ready |
+| Database | SQLite via Prisma's libSQL driver adapter | A local file in dev/test, a [Turso](https://turso.tech) database in production — same adapter, same code, just a different `DATABASE_URL` |
 | Payments | Stripe Checkout (`stripe` SDK) | Hosted checkout + webhook, no card data touches this app |
 | Movie metadata | TMDB API | Poster/cast/rating lookup by exact title, optional |
 | AI search | Any OpenAI-compatible chat-completions API | Groq, Gemini, or a local Ollama model |
@@ -331,7 +343,8 @@ claimcheck/
 | 3D | Three.js-based 3D seat picker |
 | Icons | lucide-react |
 | Backend framework | Express 5 (TypeScript) |
-| Database | SQLite, Prisma ORM |
+| Database | SQLite (dev/test) or Turso (production), Prisma ORM + `@prisma/adapter-libsql` |
+| Hosting | Vercel (both the frontend SPA and the backend as serverless functions) |
 | Auth | `jsonwebtoken`, `bcryptjs` |
 | Payments | `stripe` (Checkout Sessions + webhooks) |
 | Email | `nodemailer`, with an Ethereal dev-inbox fallback |
@@ -398,6 +411,7 @@ Open the printed URL, register an account (you can register directly as an "Even
 | `FRONTEND_URL` | Yes | Base URL used to build email links and Stripe's redirect back into the app |
 | `STRIPE_SECRET_KEY` | For checkout | A [Stripe test-mode key](https://dashboard.stripe.com/test/apikeys) — checkout returns a clear 503 until this is set |
 | `STRIPE_WEBHOOK_SECRET` | Optional | Only needed to run the webhook locally via the Stripe CLI |
+| `TURSO_AUTH_TOKEN` | Production only | Pair with a `DATABASE_URL` pointed at a `libsql://...` Turso database instead of a local file — see [Deployment](#-deployment) |
 | `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | Optional | Powers Ask AI; defaults to Groq's free tier |
 | `TMDB_API_KEY` | Optional | Real poster/overview/rating for movie events |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` / `SMTP_PORT` / `SMTP_SECURE` / `MAIL_FROM` | Optional | Real email delivery — see the Ethereal fallback below if skipped |
@@ -428,6 +442,7 @@ Every optional integration degrades gracefully if left unset — nothing crashes
 | **TMDB** | Real poster/overview/cast/rating for movie events | Get a free key at [themoviedb.org](https://www.themoviedb.org/settings/api) and set `TMDB_API_KEY` |
 | **Ask AI** | Natural-language event search | Set `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` — defaults to Groq's free tier, or point at a local Ollama model with no API key at all |
 | **Email (SMTP)** | Real delivery of ticket/reset/verification emails | Set `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`; if left unset, the app automatically falls back to a free Ethereal test inbox and logs a preview link instead |
+| **Turso** | Production database (Vercel's serverless functions can't hold a local SQLite file) | `turso db create claimcheck`, then `turso db show claimcheck --url` and `turso db tokens create claimcheck` for `DATABASE_URL`/`TURSO_AUTH_TOKEN` |
 
 <br/>
 
@@ -435,15 +450,45 @@ Every optional integration degrades gracefully if left unset — nothing crashes
 
 ## <img src="https://img.shields.io/badge/-Deployment-8B5CF6?style=flat-square"/>
 
-ClaimCheck is currently local-first — no live deployment is hosted for this submission. The backend is a standard Express app and the frontend a standard Vite SPA, so either can be deployed to any Node-compatible platform (Render, Railway, Fly.io) and any static host (Vercel, Netlify) respectively; swapping SQLite for Postgres in production is a one-line change to the Prisma `datasource` block.
+Both halves deploy to **Vercel** — the frontend as a static Vite build, the backend as a Node serverless function (`backend/api/index.ts` wraps the same Express app used locally; `backend/vercel.json` rewrites every path to it). The only thing that changes between local dev and production is where Prisma's libSQL driver adapter points: a local SQLite file in dev/test, a [Turso](https://turso.tech) database in production — same code path either way (`src/lib/prisma.ts`).
+
+**1. Create the Turso database** (free tier):
 
 ```bash
-# backend
-npm run build && npm start
-
-# frontend
-npm run build   # outputs static files to dist/
+turso db create claimcheck
+turso db show claimcheck --url        # → DATABASE_URL
+turso db tokens create claimcheck     # → TURSO_AUTH_TOKEN
 ```
+
+Apply the schema to it once:
+
+```bash
+DATABASE_URL="<the libsql:// url>" TURSO_AUTH_TOKEN="<the token>" npx prisma migrate deploy
+```
+
+**2. Deploy the backend**:
+
+```bash
+cd backend
+vercel link      # first time only
+vercel env add DATABASE_URL production        # the libsql:// url
+vercel env add TURSO_AUTH_TOKEN production
+vercel env add JWT_SECRET production
+vercel env add FRONTEND_URL production         # the frontend's Vercel URL
+vercel env add STRIPE_SECRET_KEY production    # optional
+vercel --prod
+```
+
+**3. Deploy the frontend**, pointing it at the backend's URL:
+
+```bash
+cd frontend
+vercel link       # first time only
+vercel env add VITE_API_URL production         # https://<backend-project>.vercel.app/api
+vercel --prod
+```
+
+Local dev is unaffected by any of this — `DATABASE_URL="file:./dev.db"` with no `TURSO_AUTH_TOKEN` keeps using a local SQLite file, exactly as before.
 
 <br/>
 

@@ -1,0 +1,263 @@
+<title>ClaimCheck Architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --bg:#f2f8fb; --card:#ffffff; --card-2:#e6f1f6; --border:rgba(30,91,116,0.18);
+    --fg:#16222a; --fg-dim:#4f6672; --primary:#1e5b74; --accent:#c2410c; --accent-ink:#a8430b;
+    --data:#0d7a5f; --ext:#7c5cbf; --ring:#f2672b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0b1220; --card:#142536; --card-2:#1b2f42; --border:rgba(170,220,235,0.18);
+      --fg:#eef5f9; --fg-dim:#a9c2cf; --primary:#bfe3ef; --accent:#ff9a5c; --accent-ink:#ffb27a;
+      --data:#5fd4a0; --ext:#b7a4ff; --ring:#ff9a5c;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0b1220; --card:#142536; --card-2:#1b2f42; --border:rgba(170,220,235,0.18);
+    --fg:#eef5f9; --fg-dim:#a9c2cf; --primary:#bfe3ef; --accent:#ff9a5c; --accent-ink:#ffb27a;
+    --data:#5fd4a0; --ext:#b7a4ff; --ring:#ff9a5c;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font-family:'Inter',system-ui,sans-serif; padding:28px 16px 40px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header{margin-bottom:22px}
+  h1{
+    font-family:'Space Grotesk',system-ui,sans-serif; font-weight:700;
+    font-size:clamp(22px,4vw,32px); margin:0 0 6px; letter-spacing:-0.01em; text-wrap:balance;
+  }
+  header p{margin:0; color:var(--fg-dim); font-size:14px; max-width:62ch}
+  .legend{display:flex; flex-wrap:wrap; gap:14px; margin-top:16px}
+  .legend span{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--fg-dim); font-weight:500}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .stage{
+    position:relative; background:var(--card); border:1px solid var(--border);
+    border-radius:20px; padding:10px; overflow:hidden;
+  }
+  svg{display:block; width:100%; height:auto}
+  .node{cursor:pointer; outline:none}
+  .node rect{
+    fill:var(--card-2); stroke:var(--border); stroke-width:1.5;
+    transition:transform .15s ease, stroke .15s ease, filter .15s ease;
+    transform-origin:center;
+  }
+  .node text{font-family:'Inter',system-ui,sans-serif; fill:var(--fg)}
+  .node .label{font-weight:600; font-size:13.5px}
+  .node .tag{font-size:10px; fill:var(--fg-dim); letter-spacing:.04em; text-transform:uppercase}
+  .node:hover rect, .node:focus-visible rect{transform:scale(1.025); filter:drop-shadow(0 6px 14px rgba(0,0,0,.18))}
+  .node.active rect{stroke:var(--ring); stroke-width:2.5}
+  .node[data-cat="client"] rect{stroke-left:none}
+  .edge-label{font-size:10.5px; fill:var(--fg-dim); font-family:'Inter',system-ui,sans-serif}
+  .flow{fill:none; stroke:var(--fg-dim); stroke-width:1.6; opacity:.75}
+  .flow.back{stroke-dasharray:4 4; opacity:.65}
+  .flow.hot{stroke:var(--accent); opacity:.9}
+  .group-box{fill:none; stroke:var(--border); stroke-width:1.2; stroke-dasharray:3 5}
+  .group-label{font-size:10px; fill:var(--fg-dim); letter-spacing:.05em; text-transform:uppercase}
+  .cat-client rect{stroke:var(--primary)}
+  .cat-edge rect{stroke:var(--primary)}
+  .cat-api rect{stroke:var(--fg-dim)}
+  .cat-data rect{stroke:var(--data)}
+  .cat-ext rect{stroke:var(--ext)}
+
+  .panel{
+    margin-top:18px; background:var(--card); border:1px solid var(--border);
+    border-radius:16px; padding:20px 22px; min-height:128px;
+  }
+  .panel .kicker{
+    display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--accent-ink); margin-bottom:8px;
+  }
+  .panel h2{
+    font-family:'Space Grotesk',system-ui,sans-serif; margin:0 0 8px; font-size:19px;
+  }
+  .panel p{margin:0; color:var(--fg-dim); font-size:14.5px; line-height:1.6; max-width:72ch}
+  .panel code{
+    background:var(--card-2); border-radius:5px; padding:1px 5px; font-size:13px;
+    font-family:ui-monospace,'SF Mono',Menlo,monospace; color:var(--fg);
+  }
+  footer{margin-top:16px; font-size:12px; color:var(--fg-dim); text-align:center}
+  footer a{color:var(--fg-dim)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>ClaimCheck — System Architecture</h1>
+    <p>How a request actually moves through this app — click any component below for what it does and the mechanism behind it (the race-safe booking path, the two ways a Stripe payment gets confirmed).</p>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--primary)"></i>Client / Hosting</span>
+      <span><i class="dot" style="background:var(--fg-dim)"></i>API layer</span>
+      <span><i class="dot" style="background:var(--data)"></i>Data</span>
+      <span><i class="dot" style="background:var(--ext)"></i>External services</span>
+    </div>
+  </header>
+
+  <div class="stage">
+    <svg viewBox="0 0 1400 660" role="img" aria-label="ClaimCheck architecture: a browser talks to a Vercel-hosted static frontend and a Vercel serverless Express API; the API's service layer runs booking logic with an atomic seat update, and payment logic that reconciles Stripe via either a confirm call or a webhook into one idempotent booking; Prisma's libSQL adapter writes to a local SQLite file in development or a Turso database in production; the service layer also calls out to Stripe, TMDB, an LLM, and email.">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--fg-dim)"></path>
+        </marker>
+        <marker id="arrowHot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"></path>
+        </marker>
+      </defs>
+
+      <!-- grouping box: the one Express app / serverless function -->
+      <rect class="group-box" x="610" y="222" width="480" height="236" rx="14"></rect>
+      <text class="group-label" x="626" y="240">api/index.ts — one Express app, one function</text>
+
+      <!-- edges -->
+      <path class="flow" marker-end="url(#arrow)" d="M690,88 C690,110 350,120 310,140"></path>
+      <text class="edge-label" x="420" y="112">serves SPA</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M740,88 C740,110 830,120 830,140"></path>
+      <text class="edge-label" x="745" y="112">fetch /api/*</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M830,204 L830,250"></path>
+
+      <path class="flow" marker-end="url(#arrow)" d="M832,278 L878,278"></path>
+      <text class="edge-label" x="836" y="270">req.user set</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M900,342 C860,360 800,370 760,386"></path>
+      <text class="edge-label" x="780" y="356">book / cancel</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M970,342 C1000,360 1010,370 1000,386"></path>
+      <text class="edge-label" x="985" y="356">checkout</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M745,450 C780,470 830,478 870,486"></path>
+      <text class="edge-label" x="760" y="478">atomic updateMany</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M995,450 C960,470 930,478 905,486"></path>
+      <text class="edge-label" x="930" y="478">create booking</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M890,546 L890,572"></path>
+      <text class="edge-label" x="900" y="563">libSQL protocol</text>
+
+      <path class="flow hot" marker-end="url(#arrowHot)" d="M1090,400 L1150,400"></path>
+      <text class="edge-label" x="1095" y="393">Checkout Session</text>
+
+      <path class="flow back" marker-end="url(#arrow)" d="M1150,432 C1120,452 1100,440 1090,420"></path>
+      <text class="edge-label" x="1098" y="454">confirm / webhook</text>
+
+      <path class="flow" marker-end="url(#arrow)" d="M1040,300 C1090,320 1120,340 1150,360"></path>
+      <text class="edge-label" x="1050" y="320">lookups</text>
+
+      <!-- nodes -->
+      <g class="node cat-client active" data-id="client" tabindex="0">
+        <rect x="520" y="24" width="360" height="64" rx="14"></rect>
+        <text class="label" x="700" y="52" text-anchor="middle">Browser — React SPA</text>
+        <text class="tag" x="700" y="72" text-anchor="middle">Client</text>
+      </g>
+
+      <g class="node cat-edge" data-id="vercel-frontend" tabindex="0">
+        <rect x="150" y="140" width="320" height="64" rx="14"></rect>
+        <text class="label" x="310" y="168" text-anchor="middle">Vercel — Static Frontend</text>
+        <text class="tag" x="310" y="188" text-anchor="middle">Edge / Hosting</text>
+      </g>
+
+      <g class="node cat-edge" data-id="vercel-backend" tabindex="0">
+        <rect x="650" y="140" width="360" height="64" rx="14"></rect>
+        <text class="label" x="830" y="168" text-anchor="middle">Vercel — Serverless API</text>
+        <text class="tag" x="830" y="188" text-anchor="middle">Edge / Hosting</text>
+      </g>
+
+      <g class="node cat-api" data-id="gate" tabindex="0">
+        <rect x="660" y="250" width="172" height="58" rx="12"></rect>
+        <text class="label" x="746" y="276" text-anchor="middle">Routes + Auth</text>
+        <text class="tag" x="746" y="294" text-anchor="middle">API layer</text>
+      </g>
+
+      <g class="node cat-api" data-id="services" tabindex="0">
+        <rect x="880" y="250" width="190" height="58" rx="12"></rect>
+        <text class="label" x="975" y="276" text-anchor="middle">Service Layer</text>
+        <text class="tag" x="975" y="294" text-anchor="middle">API layer</text>
+      </g>
+
+      <g class="node cat-api" data-id="booking" tabindex="0">
+        <rect x="630" y="386" width="230" height="64" rx="12"></rect>
+        <text class="label" x="745" y="414" text-anchor="middle">Booking Service</text>
+        <text class="tag" x="745" y="434" text-anchor="middle">race-safe</text>
+      </g>
+
+      <g class="node cat-api" data-id="payment" tabindex="0">
+        <rect x="885" y="386" width="230" height="64" rx="12"></rect>
+        <text class="label" x="1000" y="414" text-anchor="middle">Payment Service</text>
+        <text class="tag" x="1000" y="434" text-anchor="middle">idempotent</text>
+      </g>
+
+      <g class="node cat-data" data-id="data" tabindex="0">
+        <rect x="760" y="486" width="260" height="60" rx="12"></rect>
+        <text class="label" x="890" y="512" text-anchor="middle">Prisma + libSQL adapter</text>
+        <text class="tag" x="890" y="532" text-anchor="middle">Data</text>
+      </g>
+
+      <g class="node cat-data" data-id="db" tabindex="0">
+        <rect x="760" y="572" width="260" height="60" rx="12"></rect>
+        <text class="label" x="890" y="598" text-anchor="middle">SQLite · Turso</text>
+        <text class="tag" x="890" y="618" text-anchor="middle">Data</text>
+      </g>
+
+      <g class="node cat-ext" data-id="stripe" tabindex="0">
+        <rect x="1150" y="368" width="200" height="64" rx="12"></rect>
+        <text class="label" x="1250" y="396" text-anchor="middle">Stripe Checkout</text>
+        <text class="tag" x="1250" y="416" text-anchor="middle">External</text>
+      </g>
+
+      <g class="node cat-ext" data-id="external" tabindex="0">
+        <rect x="1150" y="460" width="200" height="60" rx="12"></rect>
+        <text class="label" x="1250" y="486" text-anchor="middle">TMDB · LLM · Email</text>
+        <text class="tag" x="1250" y="506" text-anchor="middle">External</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="panel" id="panel">
+    <span class="kicker">Client</span>
+    <h2>Browser — React SPA</h2>
+    <p>Vite + React Router, styled with the app's glassmorphism design system. Talks to two separate Vercel deployments: it loads its own bundle from the static frontend project, and sends every data request as HTTPS/JSON to the backend project.</p>
+  </div>
+
+  <footer>Click a node, or tab to it and press Enter — the detail panel above updates. Full write-up in <code>README.md</code>.</footer>
+</div>
+
+<script>
+(function(){
+  var DETAIL = {
+    client: { cat:'Client', title:'Browser — React SPA', body:"Vite + React Router, styled with the app's glassmorphism design system. Talks to two separate Vercel deployments: it loads its own bundle from the static frontend project, and sends every data request as HTTPS/JSON to the backend project." },
+    'vercel-frontend': { cat:'Edge / Hosting', title:'Vercel — Static Frontend', body:'The Vite production build, served as static files. <code>frontend/vercel.json</code> rewrites every path to <code>index.html</code> so a client-side route like <code>/events</code> survives a hard refresh instead of 404ing.' },
+    'vercel-backend': { cat:'Edge / Hosting', title:'Vercel — Serverless API', body:'The exact same Express app used in local dev, wrapped as one serverless function (<code>backend/api/index.ts</code>). <code>backend/vercel.json</code> rewrites every incoming path to it, so Express still sees the full original URL and routes it itself.' },
+    gate: { cat:'API layer', title:'Routes + Auth', body:'Maps a method and path to a handler, then gates it before any business logic runs: <code>authenticate.ts</code> verifies the JWT and attaches <code>req.user</code>; <code>requireAdmin.ts</code> checks the role. A request that fails either never reaches a controller.' },
+    services: { cat:'API layer', title:'Service Layer', body:'Every business rule lives here, not in controllers — validation, Prisma transactions, and the logic that makes this a booking system rather than a CRUD API. Controllers stay thin on purpose: pull fields off the request, call one service function, shape the response.' },
+    booking: { cat:'API layer — race-safe', title:'Booking Service', body:'Confirms a seat with an atomic <code>updateMany({ where: { seatsAvailable: { gte } } })</code> instead of reading the count, checking it, and writing it back. Two people racing for the last seat: the loser\'s update matches zero rows and gets a clean 409 — never two confirmed bookings for one seat. There\'s a regression test that fires both requests with <code>Promise.all</code> and asserts exactly one wins.' },
+    payment: { cat:'API layer — idempotent', title:'Payment Service', body:'Two different triggers can confirm the same Stripe Checkout session — the success-page\'s confirm call, or Stripe\'s own webhook — and either can arrive first. Both call the same <code>finalizeCheckoutSession</code>, keyed on the Stripe session id stored as <code>paymentReference</code>. Whichever runs second finds the booking already there and returns it instead of creating a duplicate. If the seats sold out in between, it refunds automatically rather than leaving the customer charged with nothing.' },
+    data: { cat:'Data', title:'Prisma + libSQL adapter', body:'One client, one code path, in every environment. <code>@prisma/adapter-libsql</code> talks to either a local SQLite file or a remote Turso database purely based on <code>DATABASE_URL</code> — nothing in the service layer knows or cares which.' },
+    db: { cat:'Data', title:'SQLite (dev/test) → Turso (production)', body:"Vercel's serverless functions have an ephemeral filesystem, so a local <code>.db</code> file can't survive between invocations. Turso (hosted libSQL) is the one piece of infrastructure that actually changes between a laptop and production — the schema, queries, and migrations are identical." },
+    stripe: { cat:'External', title:'Stripe Checkout', body:"A hosted payment page — ClaimCheck's own code never collects or stores card data. It only ever sees a session id and a payment status, which is exactly enough to finalize a booking." },
+    external: { cat:'External', title:'TMDB · LLM · Email', body:'Three optional integrations the service layer calls out to: TMDB for a movie\'s real poster/cast/rating, an OpenAI-compatible LLM for Ask AI\'s natural-language search, and SMTP (or a free Ethereal inbox fallback) for ticket/reset/verification emails. Every one degrades gracefully — missing credentials mean less functionality, never a crash.' }
+  };
+
+  var nodes = document.querySelectorAll('.node');
+  var panel = document.getElementById('panel');
+
+  function show(id){
+    var d = DETAIL[id];
+    if (!d) return;
+    nodes.forEach(function(n){ n.classList.toggle('active', n.getAttribute('data-id') === id); });
+    panel.innerHTML =
+      '<span class="kicker">' + d.cat + '</span>' +
+      '<h2>' + d.title + '</h2>' +
+      '<p>' + d.body + '</p>';
+  }
+
+  nodes.forEach(function(n){
+    var id = n.getAttribute('data-id');
+    n.addEventListener('click', function(){ show(id); });
+    n.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(id); }
+    });
+  });
+})();
+</script>
