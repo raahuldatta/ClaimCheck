@@ -104,6 +104,36 @@ requests succeeding and overselling the event. There's a regression test
 (`bookings.create.test.ts`) that actually fires two concurrent requests at
 the last seat and asserts exactly one wins.
 
+### Payments (Stripe Checkout)
+
+Booking a ticket goes through Stripe's hosted Checkout page rather than a
+custom card form. `paymentService.ts` never collects or stores card data —
+it only ever talks to Stripe's API:
+
+1. **`POST /events/:id/checkout-session`** validates the event/tickets/seats
+   (same checks as the direct booking endpoint) and creates a Stripe
+   Checkout Session, *without* reserving any seats yet — line items are
+   priced from the event, and all the booking details travel in the
+   session's `metadata` so either of the next two steps can finish the job.
+2. **The customer pays on Stripe's page**, then is redirected back to
+   `/checkout/success?session_id=...` or `/checkout/cancel`.
+3. **Either `GET /payments/checkout-session/:id/confirm`** (called by the
+   success page — works with zero webhook setup, which is what makes this
+   usable in local dev) **or the `POST /payments/webhook` handler** (the
+   production-grade path, signature-verified against the raw request body)
+   calls the same `finalizeCheckoutSession` logic: verify the session is
+   actually `paid`, then create the booking through the normal race-safe
+   `bookingService` path. Whichever of the two gets there first wins -
+   idempotent via `paymentReference` = the Stripe session id, so the other
+   just returns the same booking instead of double-booking.
+
+If the seats sold out while the customer was on Stripe's page, the booking
+creation fails the normal way (409) and `paymentService` automatically
+issues a Stripe refund rather than leaving someone charged with nothing
+to show for it. Tests (`payments.test.ts`) use a hand-rolled fake Stripe
+client (`tests/helpers/fakeStripe.ts`) via `setStripeClientForTesting`, so
+the suite never needs a real Stripe account or network access.
+
 ### Auth, password reset & email verification
 
 `authService.ts` owns all of this. Registration immediately returns a
@@ -181,6 +211,7 @@ fallbacks for `prefers-reduced-transparency` and
 backend/   Express API, Prisma schema + migrations, Jest test suite
 frontend/  React SPA (Vite), Vitest test suite, persisted design system
 prompts/   Raw AI chat history for this assessment (see "My AI Usage")
+.github/workflows/  CI: type-check, test, and build both packages on push/PR
 TEST_REPORT.md   Test results and coverage for both suites
 ```
 
@@ -208,8 +239,9 @@ Optional `.env` values, all of which degrade gracefully when left blank:
 `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` (Ask AI), `TMDB_API_KEY` (movie
 posters/overview/cast), `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` (real email
 delivery — see the Ethereal fallback above if you skip this),
-`STRIPE_SECRET_KEY` (checkout is currently a UI-only mock flow — see Known
-limitations).
+`STRIPE_WEBHOOK_SECRET` (only needed to run the webhook locally via the
+Stripe CLI). `STRIPE_SECRET_KEY` is the one exception — checkout returns a
+clear 503 until you set a [test-mode key](https://dashboard.stripe.com/test/apikeys).
 
 ### Frontend
 
@@ -252,7 +284,10 @@ require the token's user to have the `ADMIN` role.
 | PUT | `/events/:id` **(admin)** | Partially update an event |
 | DELETE | `/events/:id` **(admin)** | Delete an event (409 if it has existing bookings) |
 | POST | `/events/:id/add-seats` **(admin)** | `{ seats }` — increase capacity |
-| POST | `/events/:id/book` | `{ tickets }` or `{ seatIds }` — book tickets |
+| POST | `/events/:id/book` | `{ tickets }` or `{ seatIds }` — book directly (bypasses Stripe; used by seeding/tests) |
+| POST | `/events/:id/checkout-session` | `{ tickets }` or `{ seatIds }` — starts a Stripe Checkout session, returns `{ url }` |
+| GET | `/payments/checkout-session/:sessionId/confirm` | Finalizes a paid session into a real booking (idempotent) |
+| POST | `/payments/webhook` | Stripe webhook (`checkout.session.completed`) — signature-verified, no auth header |
 | GET | `/bookings/me` | List the caller's bookings |
 | POST | `/bookings/:id/cancel` | Cancel a booking you own, before the event starts |
 | POST | `/ai/ask` | Natural-language event search |
@@ -347,9 +382,10 @@ rather than written solo and then AI-reviewed.
 - **Post-submission hardening.** A follow-up pass (same assistant, later
   session) audited the shipped app against a real-product checklist and
   closed several gaps test-first: pagination for the event list/search
-  endpoints, password reset, email verification, and an Apple HIG-informed
-  pass on the auth pages (inline field validation, loading states,
-  contrast, consistent brand iconography).
+  endpoints, password reset, email verification, Stripe Checkout (replacing
+  the earlier mock payment form), a GitHub Actions CI workflow, and an
+  Apple HIG-informed pass on the auth pages (inline field validation,
+  loading states, contrast, consistent brand iconography).
 - **This README, the test report, and the AI-usage reflection itself**
   were drafted by the assistant and reviewed/edited by me before
   committing, same as the code.
@@ -370,14 +406,13 @@ be made explicit and testable up front rather than discovered while coding.
 
 ## Known limitations
 
-- **Checkout is a UI-only mock.** `CheckoutPage` collects card/UPI/bank
-  details for show and books the ticket directly against the backend with a
-  randomly generated payment reference — no real payment gateway
-  (Stripe/PayPal) is wired up yet, and no card data is ever sent anywhere.
 - `PUT /api/events/:id` lets an admin set `seatsAvailable` below the number
   of tickets already booked against that event. The kata doesn't specify
   behavior here (what should happen to existing bookings that now exceed
   capacity?), so it's left as the admin's responsibility rather than guessed
   at.
-- No CI pipeline, rate limiting, request logging, or production hardening
-  (HTTPS, helmet, etc.) — out of scope for a local-first kata submission.
+- No rate limiting, request logging, or production hardening (HTTPS,
+  helmet, etc.) — out of scope for a local-first kata submission.
+- Stripe Checkout runs in test mode against whatever `STRIPE_SECRET_KEY`
+  you configure; there's no live-mode-specific handling because this is a
+  demo, not a real storefront.

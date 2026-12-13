@@ -12,6 +12,7 @@ import {
   updateEventHandler,
 } from '../controllers/eventController';
 import { createBookingHandler } from '../controllers/bookingController';
+import { createCheckoutSessionHandler } from '../controllers/paymentController';
 
 export const eventRoutes = Router();
 
@@ -26,3 +27,4 @@ eventRoutes.put('/:id', requireAdmin, updateEventHandler);
 eventRoutes.delete('/:id', requireAdmin, deleteEventHandler);
 eventRoutes.post('/:id/add-seats', requireAdmin, addSeatsHandler);
 eventRoutes.post('/:id/book', createBookingHandler);
+eventRoutes.post('/:id/checkout-session', createCheckoutSessionHandler);
