@@ -509,9 +509,26 @@ npm run build   # outputs static files to dist/
   2. `DELETE /events/:id` crashed with a 500 (uncaught SQLite FK error) instead of a 409 when the event still had bookings.
   3. A genuine TOCTOU race in `createBooking`/`cancelBooking`/`addSeats` — seat counts were read, checked, then written back with the in-memory value, so two concurrent requests for the last seat could both succeed. Reproduced with a real `Promise.all` concurrency test, then fixed with atomic `updateMany`/`increment` operations inside Prisma transactions.
   All three were fixed with their own red → green commits.
-- **Design & frontend.** Used a dedicated design-system skill to generate a palette/typography/motion system rather than picking colors ad hoc, and a GSAP-specific skill for the correct `useGSAP`/scope/cleanup pattern before writing animation code. A second subagent pass reviewed the built UI against that design system's own pre-delivery checklist (contrast, focus states, reduced-motion, responsive layout).
-- **Post-submission hardening.** A follow-up pass audited the shipped app against a real-product checklist and closed several gaps test-first: pagination for event list/search, password reset, email verification, Stripe Checkout (replacing an earlier mock payment form), a GitHub Actions CI workflow, and an Apple HIG-informed pass on the auth pages (inline validation, loading states, contrast, consistent brand iconography).
+- **Design & frontend.** Used Claude Code's `ui-ux-pro-max` skill to generate a palette/typography/motion design system rather than picking colors ad hoc (persisted under `frontend/design-system/`), and the `gsap-react`/`gsap-scrolltrigger` skills for the correct `useGSAP`/scope/cleanup pattern and scroll-driven animation before writing any animation code.
+- **Quality passes.** Ran the `ponytail-review` skill (simplicity/over-engineering review) and the `unslop` skill (de-genericizing a UI that was starting to look like default AI output) against the frontend; fixes from both are visible in the commit history. Used `run` to actually launch the app and click through flows after changes, rather than trusting type-checks and unit tests alone.
+- **Post-submission hardening.** A follow-up pass audited the shipped app against a real-product checklist and closed several gaps test-first: pagination for event list/search, password reset, email verification, Stripe Checkout (replacing an earlier mock payment form), a GitHub Actions CI workflow, and a pass on the login/register pages driven by Claude Code's `apple-design` skill (Apple HIG review → inline validation, loading states, contrast, consistent brand iconography).
 - **This README, the test report, and this reflection itself** were drafted by the assistant and reviewed/edited before committing, same as the code.
+
+</details>
+
+<details>
+<summary><b>Claude Code skills used</b></summary>
+<br/>
+
+| Skill | Used for |
+|:--|:--|
+| `ui-ux-pro-max` | Generating the palette/typography/motion design system, and guidance for the glassmorphism (`.surface`/`.surface-strong`) material used throughout |
+| `apple-design` | Apple HIG-grounded review of the login/register pages — inline validation, loading states, contrast, brand-icon consistency |
+| `gsap-react` | Correct `useGSAP` hook usage, scope, and cleanup before writing any GSAP animation |
+| `gsap-scrolltrigger` | Scroll-driven animation patterns |
+| `ponytail-review` | Simplicity / over-engineering review of frontend code |
+| `unslop` | De-genericizing UI that was drifting toward default "AI-generated" look |
+| `run` | Launching the app to verify changes against the real running UI, not just tests |
 
 </details>
 
