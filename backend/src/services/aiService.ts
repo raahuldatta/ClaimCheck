@@ -1,5 +1,12 @@
 import { Event } from '@prisma/client';
 import { chatComplete, AiNotConfiguredError } from '../lib/llmClient';
+import {
+  isTavilyConfigured,
+  searchWeb,
+  TavilyNotConfiguredError,
+  type TavilySearchDepth,
+  type WebSearchSource,
+} from '../lib/tavilyClient';
 import { searchEvents, EventSearchFilters } from './eventService';
 import { ServiceUnavailableError } from '../utils/errors';
 
@@ -9,12 +16,13 @@ import { ServiceUnavailableError } from '../utils/errors';
     little to offer. */
 const THIN_RESULTS_THRESHOLD = 3;
 
-const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'movie'];
+const CATEGORIES = ['concert', 'comedy', 'conference', 'sports', 'theatre', 'movie'];
 
 function systemPrompt(): string {
   return [
-    "You turn a user's natural-language event search into a JSON filter object.",
-    `Use exactly these field names, all optional - omit any you can't determine, and never invent other field names: "city" (string), "category" (must be exactly one of ${CATEGORIES.join(', ')} - singular, lowercase), "name" (string, partial event name), "dateFrom", "dateTo" (ISO 8601 date-time strings), "minPrice", "maxPrice" (numbers, not strings).`,
+    "You turn a user's natural-language event or event-planning search into a JSON filter object for the app's local listings.",
+    `Use exactly these field names, all optional - omit any you can't determine, and never invent other field names: "city" (string), "venue" (string), "category" (must be exactly one of ${CATEGORIES.join(', ')} - singular, lowercase; normalize "theater" to "theatre"), "name" (string; use for an event, artist, performer, team, or conference name), "dateFrom", "dateTo" (ISO 8601 date or date-time strings), "minPrice", "maxPrice" (numbers, not strings).`,
+    'For example, "Riya Kapoor comedy shows in Mumbai at The Arena next Friday" should extract the performer into name, Mumbai into city, The Arena into venue, comedy into category, and the requested date.',
     `Today's date is ${new Date().toISOString()}.`,
     'Example - input "concerts in Mumbai under 2000 next month" -> output {"city": "Mumbai", "category": "concert", "maxPrice": 2000}.',
     'Respond with ONLY the JSON object - no prose, no markdown code fences, no explanation.',
@@ -117,8 +125,10 @@ function toSearchFilters(raw: string): EventSearchFilters | undefined {
   const filters: EventSearchFilters = {};
   if (typeof obj.city === 'string' && obj.city.trim()) filters.city = obj.city.trim();
   if (typeof obj.name === 'string' && obj.name.trim()) filters.name = obj.name.trim();
-  if (typeof obj.category === 'string' && CATEGORIES.includes(obj.category.toLowerCase())) {
-    filters.category = obj.category.toLowerCase();
+  if (typeof obj.venue === 'string' && obj.venue.trim()) filters.venue = obj.venue.trim();
+  if (typeof obj.category === 'string') {
+    const category = obj.category.toLowerCase() === 'theater' ? 'theatre' : obj.category.toLowerCase();
+    if (CATEGORIES.includes(category)) filters.category = category;
   }
   if (typeof obj.dateFrom === 'string' && !Number.isNaN(new Date(obj.dateFrom).getTime())) {
     filters.dateFrom = obj.dateFrom;
@@ -179,10 +189,22 @@ export interface AskResult {
   filters: EventSearchFilters;
   events: Event[];
   suggestedEvents: SuggestedEvent[];
+  webAnswer: string | null;
+  webResults: WebSearchSource[];
+  webSearchError?: string;
+  interpretationError?: string;
 }
 
 const AI_CACHE_TTL_MS = 60_000;
 const aiCache = new Map<string, { expiresAt: number; result: AskResult }>();
+
+function getSearchDepth(message: string): TavilySearchDepth {
+  return /\b(conference|submission|deadline|call for papers|cfp|venue|capacity|budget|event planning|deep research)\b/i.test(
+    message,
+  )
+    ? 'advanced'
+    : 'basic';
+}
 
 export async function askAboutEvents(message: string): Promise<AskResult> {
   const cacheKey = message.trim().toLowerCase();
@@ -198,6 +220,7 @@ export async function askAboutEvents(message: string): Promise<AskResult> {
 
   let filters: EventSearchFilters = {};
   let understood = true;
+  let interpretationError: string | undefined;
 
   try {
     const raw = await chatComplete([
@@ -212,21 +235,43 @@ export async function askAboutEvents(message: string): Promise<AskResult> {
     }
   } catch (err) {
     if (err instanceof AiNotConfiguredError) {
-      throw new ServiceUnavailableError('Ask AI is not configured yet - set AI_API_KEY in backend/.env');
+      if (!isTavilyConfigured()) {
+        throw new ServiceUnavailableError(
+          'Ask AI is not configured yet - set AI_API_KEY or TAVILY_API_KEY in backend/.env',
+        );
+      }
+      understood = false;
+      interpretationError = 'AI filter extraction is not configured; local results are unfiltered.';
     }
-    // Upstream hiccup (timeout, 5xx): degrade to an unfiltered search
-    // rather than failing the request outright - still genuinely useful,
-    // just less targeted. Logged (not swallowed silently) so a real
-    // provider failure is diagnosable instead of just looking like a bad
-    // reply.
-    console.error('[askAboutEvents] chatComplete failed, degrading to unfiltered search:', err);
-    understood = false;
+    if (!(err instanceof AiNotConfiguredError)) {
+      // An upstream LLM outage should not block web results. Keep the
+      // unfiltered local catalog visible and make the reduced behavior explicit.
+      console.error('[askAboutEvents] chatComplete failed, degrading to unfiltered local search:', err);
+      understood = false;
+      interpretationError = 'AI filter extraction is temporarily unavailable; local results are unfiltered.';
+    }
   }
 
   const events = await searchEvents(filters);
 
+  let webAnswer: string | null = null;
+  let webResults: WebSearchSource[] = [];
+  let webSearchError: string | undefined;
+  try {
+    const webSearch = await searchWeb(message, getSearchDepth(message));
+    webAnswer = webSearch.answer;
+    webResults = webSearch.results;
+  } catch (err) {
+    if (err instanceof TavilyNotConfiguredError) {
+      webSearchError = 'Web research is not configured; set TAVILY_API_KEY on the backend.';
+    } else {
+      console.error('[askAboutEvents] web search failed:', err);
+      webSearchError = 'Web research is temporarily unavailable. Showing ClaimCheck listings only.';
+    }
+  }
+
   let suggestedEvents: SuggestedEvent[] = [];
-  if (filters.city && events.length < THIN_RESULTS_THRESHOLD) {
+  if (!webResults.length && filters.city && events.length < THIN_RESULTS_THRESHOLD) {
     suggestedEvents = await suggestEventsForCity(filters.city, filters.category);
   }
 
@@ -235,7 +280,16 @@ export async function askAboutEvents(message: string): Promise<AskResult> {
     : `I had trouble understanding that precisely, so here's what's coming up. ${buildReply({}, events)}`;
   const reply = baseReply + describeSuggestions(filters.city, suggestedEvents);
 
-  const result = { reply, filters, events, suggestedEvents };
+  const result = {
+    reply,
+    filters,
+    events,
+    suggestedEvents,
+    webAnswer,
+    webResults,
+    ...(webSearchError && { webSearchError }),
+    ...(interpretationError && { interpretationError }),
+  };
   if (process.env.NODE_ENV !== 'test') {
     aiCache.set(cacheKey, { expiresAt: Date.now() + AI_CACHE_TTL_MS, result });
   }

@@ -98,6 +98,33 @@ describe('GET /api/events/search', () => {
     expect(res.body.map((e: { eventCode: string }) => e.eventCode)).toEqual(['JAZZ-1']);
   });
 
+  it('includes events later on the selected end date', async () => {
+    const res = await search(token, '?dateTo=2027-05-01');
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((e: { eventCode: string }) => e.eventCode)).toEqual(['ROCK-1', 'JAZZ-1']);
+  });
+
+  it('excludes past events from filtered results', async () => {
+    await prisma.event.create({
+      data: {
+        eventCode: 'PAST-1',
+        name: 'Past Rock Night',
+        venue: 'Old Arena',
+        city: 'Mumbai',
+        category: 'concert',
+        dateTime: new Date('2020-03-01T20:00:00.000Z'),
+        price: 40,
+        seatsAvailable: 100,
+      },
+    });
+
+    const res = await search(token, '?category=concert');
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((e: { eventCode: string }) => e.eventCode)).toEqual(['ROCK-1', 'JAZZ-1']);
+  });
+
   it('combines multiple filters with AND semantics', async () => {
     const res = await search(token, '?category=concert&minPrice=60');
     expect(res.status).toBe(200);

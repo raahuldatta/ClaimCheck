@@ -10,7 +10,7 @@ import { BookingModal } from '../components/BookingModal';
 import { Seat3DPicker } from '../components/Seat3DPicker';
 import { hasSeatMap } from '../lib/eventHelpers';
 
-const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'movie'];
+const CATEGORIES = ['concert', 'comedy', 'conference', 'sports', 'theatre', 'movie'];
 const PAGE_SIZE = 12;
 const SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
   'name',

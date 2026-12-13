@@ -47,21 +47,49 @@ describe('AskAiPage', () => {
   it('fills the input when a suggestion is clicked', async () => {
     renderAskAiPage();
     await userEvent.click(screen.getByText(/any concerts in mumbai next month/i));
-    expect(screen.getByPlaceholderText(/ask about events/i)).toHaveValue('Any concerts in Mumbai next month?');
+    expect(screen.getByPlaceholderText(/search events by artist/i)).toHaveValue('Any concerts in Mumbai next month?');
   });
 
   it('asks the backend and renders the reply and matching events', async () => {
     vi.mocked(api.post).mockResolvedValue({
-      data: { reply: 'Found 1 concert in Mumbai: Harbor Lights.', filters: { city: 'Mumbai' }, events: [event] },
+      data: {
+        reply: 'Found 1 concert in Mumbai: Harbor Lights.',
+        filters: { city: 'Mumbai' },
+        events: [event],
+        suggestedEvents: [
+          { name: 'Weekend jazz night', venue: 'a downtown live-music bar', category: 'concert' },
+        ],
+        webAnswer: 'Riya Kapoor is scheduled at The Arena; verify details with the ticket seller.',
+        webResults: [
+          {
+            title: 'Riya Kapoor live in Mumbai',
+            url: 'https://tickets.example/events/riya-kapoor',
+            domain: 'tickets.example',
+            content: 'Event listing for the Mumbai show.',
+            publishedDate: '2026-12-10',
+          },
+        ],
+      },
     });
     renderAskAiPage();
 
-    await userEvent.type(screen.getByPlaceholderText(/ask about events/i), 'concerts in Mumbai');
+    await userEvent.type(screen.getByPlaceholderText(/search events by artist/i), 'concerts in Mumbai');
     await userEvent.click(screen.getByRole('button', { name: /send message/i }));
 
     expect(api.post).toHaveBeenCalledWith('/ai/ask', { message: 'concerts in Mumbai' });
     expect(await screen.findByText(/found 1 concert in mumbai/i)).toBeInTheDocument();
     expect(screen.getByText('Harbor Lights')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /unconfirmed event ideas/i })).toHaveTextContent(
+      /not confirmed or bookable/i,
+    );
+    expect(screen.getByText('Weekend jazz night')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Web research' })).toHaveTextContent(
+      /not bookable here/i,
+    );
+    expect(screen.getByRole('link', { name: 'Riya Kapoor live in Mumbai' })).toHaveAttribute(
+      'href',
+      'https://tickets.example/events/riya-kapoor',
+    );
   });
 
   it('shows an error if the request fails', async () => {
@@ -73,7 +101,7 @@ describe('AskAiPage', () => {
     );
     renderAskAiPage();
 
-    await userEvent.type(screen.getByPlaceholderText(/ask about events/i), 'anything on?');
+    await userEvent.type(screen.getByPlaceholderText(/search events by artist/i), 'anything on?');
     await userEvent.click(screen.getByRole('button', { name: /send message/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/not configured/i);

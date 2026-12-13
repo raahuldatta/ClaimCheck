@@ -7,6 +7,9 @@ export async function askAiHandler(req: Request, res: Response): Promise<void> {
   if (typeof message !== 'string' || message.trim().length === 0) {
     throw new ValidationError('message is required');
   }
+  if (message.trim().length > 500) {
+    throw new ValidationError('message must be 500 characters or fewer');
+  }
 
   const result = await aiService.askAboutEvents(message.trim());
   res.status(200).json(result);

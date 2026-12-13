@@ -337,6 +337,14 @@ function parseDateParam(value: string, field: string): Date {
   return date;
 }
 
+function parseDateToParam(value: string): Date {
+  const date = parseDateParam(value, 'dateTo');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    date.setUTCHours(23, 59, 59, 999);
+  }
+  return date;
+}
+
 function parseNumberParam(value: string, field: string): number {
   const num = Number(value);
   if (Number.isNaN(num)) {
@@ -348,9 +356,12 @@ function parseNumberParam(value: string, field: string): number {
 export async function searchEvents(filters: EventSearchFilters): Promise<Event[]> {
   const { name, venue, city, category, dateFrom, dateTo, minPrice, maxPrice } = filters;
 
-  const dateTime: { gte?: Date; lte?: Date } = {};
-  if (dateFrom) dateTime.gte = parseDateParam(dateFrom, 'dateFrom');
-  if (dateTo) dateTime.lte = parseDateParam(dateTo, 'dateTo');
+  const now = new Date();
+  const requestedStart = dateFrom ? parseDateParam(dateFrom, 'dateFrom') : now;
+  const dateTime: { gte: Date; lte?: Date } = {
+    gte: requestedStart > now ? requestedStart : now,
+  };
+  if (dateTo) dateTime.lte = parseDateToParam(dateTo);
 
   const price: { gte?: number; lte?: number } = {};
   if (minPrice !== undefined) price.gte = parseNumberParam(minPrice, 'minPrice');

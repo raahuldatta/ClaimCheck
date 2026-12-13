@@ -416,7 +416,8 @@ Open the printed URL, register an account (you can register directly as an "Even
 | `STRIPE_SECRET_KEY` | For checkout | A [Stripe test-mode key](https://dashboard.stripe.com/test/apikeys) — checkout returns a clear 503 until this is set |
 | `STRIPE_WEBHOOK_SECRET` | Optional | Only needed to run the webhook locally via the Stripe CLI |
 | `TURSO_AUTH_TOKEN` | Production only | Pair with a `DATABASE_URL` pointed at a `libsql://...` Turso database instead of a local file — see [Deployment](#-deployment) |
-| `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | Optional | Powers Ask AI; defaults to Groq's free tier |
+| `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | Optional | Extracts structured filters for Ask AI; defaults to Groq's free tier |
+| `TAVILY_API_KEY` | Optional | Enables live, source-linked web results and advanced conference/venue research in Ask AI |
 | `TMDB_API_KEY` | Optional | Real poster/overview/rating for movie events |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` / `SMTP_PORT` / `SMTP_SECURE` / `MAIL_FROM` | Optional | Real email delivery — see the Ethereal fallback below if skipped |
 
@@ -444,7 +445,7 @@ Every optional integration degrades gracefully if left unset — nothing crashes
 |:--|:--|:--|
 | **Stripe** | Hosted Checkout for ticket payments | Locally: get a [test-mode secret key](https://dashboard.stripe.com/test/apikeys) and set `STRIPE_SECRET_KEY`; optionally run `stripe listen --forward-to localhost:4000/api/payments/webhook` and set `STRIPE_WEBHOOK_SECRET` for the webhook path. On Vercel: `vercel integration add stripe` provisions a sandbox key and sets `STRIPE_SECRET_KEY` automatically — no dashboard visit needed (this is how the live demo is wired up) |
 | **TMDB** | Real poster/overview/cast/rating for movie events | Get a free key at [themoviedb.org](https://www.themoviedb.org/settings/api) and set `TMDB_API_KEY` |
-| **Ask AI** | Natural-language event search | Set `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` — defaults to Groq's free tier, or point at a local Ollama model with no API key at all |
+| **Ask AI** | Natural-language local event search plus external event listings, conference deadlines, and venue research | Set `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` for structured local filters and `TAVILY_API_KEY` for source-linked web search. Without Tavily, the local ClaimCheck catalog remains available and the page explains that web research is not configured. |
 | **Email (SMTP)** | Real delivery of ticket/reset/verification emails | Set `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`; if left unset, the app automatically falls back to a free Ethereal test inbox and logs a preview link instead |
 | **Turso** | Production database (Vercel's serverless functions can't hold a local SQLite file) | Locally: `turso db create claimcheck`, then `turso db show claimcheck --url` and `turso db tokens create claimcheck` for `DATABASE_URL`/`TURSO_AUTH_TOKEN`. On Vercel: `vercel integration add turso` + `vercel storage connect <db-name>` provisions it and sets `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` automatically (schema still needs `backend/scripts/applyMigrationsToTurso.ts` — see below) |
 
@@ -454,14 +455,14 @@ Every optional integration degrades gracefully if left unset — nothing crashes
 
 ## <img src="https://img.shields.io/badge/-Deployment-8B5CF6?style=flat-square"/>
 
-Both halves deploy to **Vercel** — the frontend as a static Vite build, the backend as a Node serverless function (`backend/api/index.ts` wraps the same Express app used locally; `backend/vercel.json` rewrites every path to it). The only thing that changes between local dev and production is where Prisma's libSQL driver adapter points: a local SQLite file in dev/test, a [Turso](https://turso.tech) database in production — same code path either way (`src/lib/prisma.ts`).
+Both halves deploy to **Vercel**, but users only need the frontend URL. The frontend is a static Vite build; its `/api/*` requests are proxied by `frontend/vercel.json` to the separately deployed backend's Node serverless function (`backend/api/index.ts` wraps the same Express app used locally). The browser therefore uses one origin for both the UI and API; the backend remains a separate upstream deployment. The only thing that changes between local dev and production is where Prisma's libSQL driver adapter points: a local SQLite file in dev/test, a [Turso](https://turso.tech) database in production — same code path either way (`src/lib/prisma.ts`).
 
 **Currently deployed at:**
 
 | | |
 |:--|:--|
-| Frontend | https://frontend-self-alpha-11.vercel.app |
-| Backend | https://backend-ten-mocha-99.vercel.app |
+| Public app (frontend + proxied API) | https://frontend-self-alpha-11.vercel.app |
+| Backend upstream (used by the Vercel rewrite) | https://backend-ten-mocha-99.vercel.app |
 | Database | Turso (provisioned via Vercel's Storage Marketplace) |
 | Payments | Stripe, test mode (provisioned via Vercel's Marketplace) |
 
@@ -485,21 +486,21 @@ npx tsx scripts/applyMigrationsToTurso.ts
 rm .env.turso
 ```
 
-**2. Set the remaining env vars and deploy the backend**:
+**2. Set the remaining env vars and deploy the backend project.** In Vercel, set its Root Directory to `backend`:
 
 ```bash
 vercel env add JWT_SECRET production
-vercel env add FRONTEND_URL production         # the frontend's Vercel URL
+vercel env add FRONTEND_URL production         # https://frontend-self-alpha-11.vercel.app
+vercel env add TAVILY_API_KEY production       # enables Ask AI web research
 vercel integration add stripe                  # provisions a sandbox key, sets STRIPE_SECRET_KEY
 vercel --prod
 ```
 
-**3. Deploy the frontend**, pointing it at the backend's URL:
+**3. Deploy the frontend project.** In Vercel, set its Root Directory to `frontend`, Build Command to `npm run build`, and Output Directory to `dist`. Its rewrite sends `/api/*` requests to the backend upstream above; update `frontend/vercel.json` if that backend URL changes. No production `VITE_API_URL` is needed:
 
 ```bash
 cd frontend
 vercel link       # first time only
-vercel env add VITE_API_URL production         # https://<backend-project>.vercel.app/api
 vercel --prod
 ```
 

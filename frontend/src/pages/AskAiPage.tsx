@@ -4,7 +4,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { Sparkles, Loader2, Send, RotateCcw } from 'lucide-react';
 import { api, getErrorMessage } from '../lib/api';
-import type { AskAiResponse, Event } from '../types';
+import type { AskAiResponse, Event, SuggestedEvent, WebSearchSource } from '../types';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
 import { Seat3DPicker } from '../components/Seat3DPicker';
@@ -13,7 +13,8 @@ import { hasSeatMap } from '../lib/eventHelpers';
 const SUGGESTIONS = [
   'Any concerts in Mumbai next month?',
   'Cheap sports events under ₹1000',
-  "What's happening in Bangalore this weekend?",
+  'Comedy shows at The Arena this weekend',
+  'Find conference submission deadlines in Seattle',
 ];
 
 interface Exchange {
@@ -21,6 +22,11 @@ interface Exchange {
   question: string;
   reply?: string;
   events?: Event[];
+  suggestedEvents?: SuggestedEvent[];
+  webAnswer?: string | null;
+  webResults?: WebSearchSource[];
+  webSearchError?: string;
+  interpretationError?: string;
   error?: string;
 }
 
@@ -80,7 +86,22 @@ export function AskAiPage() {
 
     try {
       const { data } = await api.post<AskAiResponse>('/ai/ask', { message: question });
-      setExchanges((prev) => prev.map((ex) => (ex.id === id ? { ...ex, reply: data.reply, events: data.events } : ex)));
+      setExchanges((prev) =>
+        prev.map((ex) =>
+          ex.id === id
+            ? {
+                ...ex,
+                reply: data.reply,
+                events: data.events,
+                suggestedEvents: data.suggestedEvents,
+                webAnswer: data.webAnswer,
+                webResults: data.webResults,
+                webSearchError: data.webSearchError,
+                interpretationError: data.interpretationError,
+              }
+            : ex,
+        ),
+      );
     } catch (err) {
       setExchanges((prev) => prev.map((ex) => (ex.id === id ? { ...ex, error: getErrorMessage(err) } : ex)));
     } finally {
@@ -116,7 +137,9 @@ export function AskAiPage() {
           </span>
           <div>
             <h1 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">Ask ClaimCheck</h1>
-            <p className="text-sm text-muted-foreground">Search real events in plain language</p>
+            <p className="text-sm text-muted-foreground">
+              Search live events or research conference deadlines and venues
+            </p>
           </div>
         </div>
         {exchanges.length > 0 && (
@@ -143,7 +166,7 @@ export function AskAiPage() {
             </span>
             <h2 className="mt-5 font-display text-2xl font-semibold text-foreground">What are you in the mood for?</h2>
             <p className="mt-2 text-sm text-muted-foreground">Try a city, category, date, or budget.</p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
@@ -176,12 +199,89 @@ export function AskAiPage() {
             ) : (
               <>
                 <p className="surface rounded-2xl px-4 py-3 text-sm text-foreground">{ex.reply}</p>
+                {ex.interpretationError && (
+                  <p role="status" className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+                    {ex.interpretationError}
+                  </p>
+                )}
+                {ex.webSearchError && (
+                  <p role="status" className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+                    {ex.webSearchError}
+                  </p>
+                )}
                 {ex.events && ex.events.length > 0 && (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {ex.events.map((event) => (
-                      <EventCard key={event.id} event={event} onBook={handleBookRequest} />
-                    ))}
-                  </div>
+                  <section aria-label="ClaimCheck listings">
+                    <h2 className="mb-3 text-sm font-semibold text-foreground">Bookable ClaimCheck listings</h2>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      {ex.events.map((event) => (
+                        <EventCard key={event.id} event={event} onBook={handleBookRequest} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {(ex.webAnswer || (ex.webResults && ex.webResults.length > 0)) && (
+                  <section
+                    aria-label="Web research"
+                    className="rounded-2xl border border-border bg-muted/50 p-4"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h2 className="font-semibold text-foreground">Web research</h2>
+                      <p className="text-xs text-muted-foreground">
+                        External sources only; verify dates and deadlines with organizers. Not bookable here.
+                      </p>
+                    </div>
+                    {ex.webAnswer && (
+                      <p className="mt-3 whitespace-pre-line text-sm text-foreground">{ex.webAnswer}</p>
+                    )}
+                    {ex.webResults && ex.webResults.length > 0 && (
+                      <ul className="mt-4 grid gap-3">
+                        {ex.webResults.map((source) => (
+                          <li key={source.url} className="rounded-xl border border-border bg-card/70 p-3">
+                            <a
+                              href={source.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium text-accent-ink underline underline-offset-2"
+                            >
+                              {source.title}
+                            </a>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {source.domain}
+                              {source.publishedDate ? ` · Source date ${source.publishedDate}` : ''}
+                            </p>
+                            <p className="mt-2 text-sm text-muted-foreground">{source.content}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                )}
+                {ex.suggestedEvents && ex.suggestedEvents.length > 0 && (
+                  <section
+                    aria-label="Unconfirmed event ideas"
+                    className="rounded-2xl border border-border bg-muted/50 p-4"
+                  >
+                    <h2 className="font-semibold text-foreground">Ideas to explore</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      These are suggestions, not confirmed or bookable events.
+                    </p>
+                    <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {ex.suggestedEvents.map((suggestion, index) => (
+                        <li
+                          key={`${suggestion.name}-${index}`}
+                          className="rounded-xl border border-border bg-card/70 p-3"
+                        >
+                          <p className="font-medium text-foreground">{suggestion.name}</p>
+                          <p className="mt-1 text-sm text-muted-foreground">{suggestion.venue}</p>
+                          {suggestion.category && (
+                            <p className="mt-2 text-xs capitalize text-muted-foreground">
+                              {suggestion.category}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
               </>
             )}
@@ -192,9 +292,10 @@ export function AskAiPage() {
       <form onSubmit={handleSubmit} className="surface-strong sticky bottom-4 mt-8 flex items-center gap-2 rounded-full p-2">
         <input
           type="text"
+          maxLength={500}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Ask about events by city, category, date, or price..."
+          placeholder="Search events by artist, team, city, date, or venue—or research conferences and venues..."
           className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
         <button

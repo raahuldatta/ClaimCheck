@@ -5,9 +5,20 @@ import { prisma } from '../../src/lib/prisma';
 import { createUserAndToken } from '../helpers/testAuth';
 import { Role } from '@prisma/client';
 import * as llmClient from '../../src/lib/llmClient';
+import * as tavilyClient from '../../src/lib/tavilyClient';
 
 jest.mock('../../src/lib/llmClient');
+jest.mock('../../src/lib/tavilyClient', () => ({
+  __esModule: true,
+  isTavilyConfigured: jest.fn(),
+  searchWeb: jest.fn(),
+  TavilyNotConfiguredError: class extends Error {},
+}));
 const mockChatComplete = llmClient.chatComplete as jest.MockedFunction<typeof llmClient.chatComplete>;
+const mockSearchWeb = tavilyClient.searchWeb as jest.MockedFunction<typeof tavilyClient.searchWeb>;
+const mockIsTavilyConfigured = tavilyClient.isTavilyConfigured as jest.MockedFunction<
+  typeof tavilyClient.isTavilyConfigured
+>;
 
 async function seedEvents() {
   await prisma.event.createMany({
@@ -50,6 +61,8 @@ describe('POST /api/ai/ask', () => {
   beforeEach(async () => {
     await resetDb();
     mockChatComplete.mockReset();
+    mockSearchWeb.mockReset().mockResolvedValue({ answer: null, results: [] });
+    mockIsTavilyConfigured.mockReset().mockReturnValue(false);
   });
 
   afterAll(async () => {
@@ -70,6 +83,32 @@ describe('POST /api/ai/ask', () => {
     expect(mockChatComplete).not.toHaveBeenCalled();
   });
 
+  it('accepts a 500-character message', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'user');
+    mockChatComplete.mockResolvedValue('{}');
+
+    const res = await request(app)
+      .post('/api/ai/ask')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ message: 'x'.repeat(500) });
+
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects messages that exceed the web search query limit', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'user');
+
+    const res = await request(app)
+      .post('/api/ai/ask')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ message: 'x'.repeat(501) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/500 characters or fewer/i);
+    expect(mockChatComplete).not.toHaveBeenCalled();
+    expect(mockSearchWeb).not.toHaveBeenCalled();
+  });
+
   it('extracts filters from the model and returns only matching events from the database', async () => {
     const { token } = await createUserAndToken(Role.USER, 'user');
     await seedEvents();
@@ -85,6 +124,81 @@ describe('POST /api/ai/ask', () => {
     expect(res.body.events).toHaveLength(2);
     expect(res.body.events.map((e: { city: string }) => e.city)).toEqual(['Mumbai', 'Mumbai']);
     expect(res.body.reply).toMatch(/Mumbai/);
+  });
+
+  it('searches the web for a live comedy query and returns its source links', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'user');
+    await seedEvents();
+    const query = 'Riya Kapoor comedy shows in Mumbai at The Arena next Friday';
+    mockChatComplete.mockResolvedValue(
+      '{"city":"Mumbai","name":"Riya Kapoor","venue":"The Arena","category":"comedy"}',
+    );
+    mockSearchWeb.mockResolvedValue({
+      answer: 'A few listings were found; verify dates and availability with the organizers.',
+      results: [
+        {
+          title: 'Riya Kapoor live in Mumbai',
+          url: 'https://tickets.example/events/riya-kapoor',
+          domain: 'tickets.example',
+          content: 'Live comedy show at The Arena.',
+          publishedDate: '2026-12-10',
+        },
+      ],
+    });
+
+    const res = await request(app)
+      .post('/api/ai/ask')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ message: query });
+
+    expect(res.status).toBe(200);
+    expect(res.body.filters).toEqual({
+      city: 'Mumbai',
+      name: 'Riya Kapoor',
+      venue: 'The Arena',
+      category: 'comedy',
+    });
+    expect(mockSearchWeb).toHaveBeenCalledWith(query, 'basic');
+    expect(res.body.webAnswer).toMatch(/verify dates/i);
+    expect(res.body.webResults[0]).toMatchObject({
+      title: 'Riya Kapoor live in Mumbai',
+      url: 'https://tickets.example/events/riya-kapoor',
+    });
+  });
+
+  it('uses advanced web search for conference deadlines and planning research', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'user');
+    const query = 'Find conference submission deadlines and venues in Seattle for 300 people under $5000';
+    mockChatComplete.mockResolvedValue('{"city":"Seattle","category":"conference","maxPrice":5000}');
+
+    const res = await request(app)
+      .post('/api/ai/ask')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ message: query });
+
+    expect(res.status).toBe(200);
+    expect(mockSearchWeb).toHaveBeenCalledWith(query, 'advanced');
+  });
+
+  it('continues with web research when the AI filter provider is unconfigured', async () => {
+    const { token } = await createUserAndToken(Role.USER, 'user');
+    await seedEvents();
+    mockIsTavilyConfigured.mockReturnValue(true);
+    mockChatComplete.mockRejectedValue(new llmClient.AiNotConfiguredError('no key'));
+    mockSearchWeb.mockResolvedValue({
+      answer: 'Upcoming conferences in Seattle.',
+      results: [],
+    });
+
+    const res = await request(app)
+      .post('/api/ai/ask')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ message: 'conferences in Seattle' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.events).toHaveLength(3);
+    expect(res.body.webAnswer).toMatch(/Seattle/);
+    expect(res.body.interpretationError).toMatch(/unfiltered/i);
   });
 
   it('ignores fields the model invents outside the known schema', async () => {

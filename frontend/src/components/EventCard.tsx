@@ -8,6 +8,7 @@ import { EventDetailModal } from './EventDetailModal';
 
 const CATEGORY_LABELS: Record<string, string> = {
   concert: 'Concert',
+  comedy: 'Comedy',
   conference: 'Conference',
   sports: 'Sports',
   theatre: 'Theatre',

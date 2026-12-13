@@ -126,7 +126,7 @@ export function EventFormModal({ initialEvent, onClose, onSubmit }: EventFormMod
               onChange={(e) => setValues((v) => ({ ...v, category: e.target.value }))}
               className="cursor-pointer rounded-xl border border-border bg-muted px-3 py-2 text-sm font-normal text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
             >
-              {['concert', 'conference', 'sports', 'theatre', 'movie'].map((c) => (
+              {['concert', 'comedy', 'conference', 'sports', 'theatre', 'movie'].map((c) => (
                 <option key={c} value={c}>
                   {c[0].toUpperCase() + c.slice(1)}
                 </option>

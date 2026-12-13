@@ -102,4 +102,23 @@ export interface AskAiResponse {
   reply: string;
   filters: EventSearchParams;
   events: Event[];
+  suggestedEvents?: SuggestedEvent[];
+  webAnswer?: string | null;
+  webResults?: WebSearchSource[];
+  webSearchError?: string;
+  interpretationError?: string;
+}
+
+export interface SuggestedEvent {
+  name: string;
+  venue: string;
+  category: string | null;
+}
+
+export interface WebSearchSource {
+  title: string;
+  url: string;
+  domain: string;
+  content: string;
+  publishedDate: string | null;
 }
