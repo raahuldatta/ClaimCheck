@@ -1,0 +1,39 @@
+.flowchart-canvas {
+  position: absolute;
+  inset: 5rem 0 0;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0.26;
+  pointer-events: none;
+}
+
+.flow-node {
+  position: relative;
+  z-index: 1;
+  transform: perspective(900px) rotateX(5deg);
+  box-shadow:
+    0 18px 30px -20px color-mix(in srgb, var(--color-primary) 55%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 28%, transparent);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.flow-node:hover {
+  transform: perspective(900px) rotateX(0) translateY(-4px);
+  box-shadow:
+    0 24px 35px -18px color-mix(in srgb, var(--color-primary) 48%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 35%, transparent);
+}
+
+.flow-node:nth-child(even) {
+  transform: perspective(900px) rotateX(5deg) rotateY(-2deg);
+}
+
+.flow-node:nth-child(even):hover {
+  transform: perspective(900px) rotateX(0) rotateY(0) translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-node {
+    transition: none;
+  }
+}
