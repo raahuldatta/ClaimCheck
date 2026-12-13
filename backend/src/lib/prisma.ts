@@ -24,8 +24,11 @@ function resolveDatabaseUrl(raw: string): string {
 // environment except production Vercel) and a remote Turso database (a
 // "libsql://..." URL plus an auth token) - Vercel's serverless functions
 // have an ephemeral filesystem that can't hold a local SQLite file.
+// Vercel's Turso marketplace integration names its own env vars
+// (TURSO_DATABASE_URL) rather than the generic DATABASE_URL local dev
+// uses - support both so the same code runs in every environment.
 const adapter = new PrismaLibSql({
-  url: resolveDatabaseUrl(process.env.DATABASE_URL ?? 'file:./dev.db'),
+  url: resolveDatabaseUrl(process.env.DATABASE_URL ?? process.env.TURSO_DATABASE_URL ?? 'file:./dev.db'),
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
 
