@@ -1,10 +1,11 @@
 # ClaimCheck — Event Ticket Booking System
 
-**ClaimCheck** is a full-stack event ticket booking system built as a TDD
-kata: register/login, browse and search events, book and cancel tickets, and
-(as an admin) manage events and seat inventory. The name comes from the stub
-you're handed to redeem something held for you — a coat check, a claim
-check — which is exactly what a booking confirmation is.
+**ClaimCheck** is a full-stack event ticket booking system: register/login
+(with password reset and email verification), browse and search events,
+book and cancel tickets (plain ticket counts or a 3D seat picker for
+movies/sports), and — as an admin — manage events and seat inventory. The
+name comes from the stub you're handed to redeem something held for you — a
+coat check, a claim check — which is exactly what a booking confirmation is.
 
 - **Backend**: Node.js + TypeScript + Express 5, Prisma ORM over SQLite,
   JWT authentication, built test-first with Jest + Supertest.
@@ -13,6 +14,152 @@ check — which is exactly what a booking confirmation is.
   card stagger and modal enter/exit animations, framer-motion for React
   Router page transitions and the Navbar's sliding active-tab indicator
   (a shared-layout animation GSAP doesn't do as naturally).
+
+## Architecture
+
+### Request flow (backend)
+
+Every request flows through the same five layers, in order. Route code never
+talks to Prisma directly, and controllers never contain business logic —
+that separation is what makes the service layer unit-testable without an
+HTTP server:
+
+```
+HTTP request
+  │
+  ▼
+routes/*Routes.ts        Maps a method+path to a handler. Mounts
+                          middleware (authenticate, requireAdmin) per-route.
+  │
+  ▼
+middleware/               authenticate.ts verifies the JWT and attaches
+                          req.user; requireAdmin.ts checks req.user.role.
+  │
+  ▼
+controllers/*Controller.ts Thin: pull fields off req.body/req.query/req.params,
+                          call one service function, shape the HTTP response.
+                          No validation or business rules live here.
+  │
+  ▼
+services/*Service.ts      All business logic: validation, Prisma queries,
+                          transactions, and the rules that make this a
+                          booking system rather than a CRUD API (seat
+                          counting, race-safe booking, token hashing, etc).
+  │
+  ▼
+lib/prisma.ts             The one shared PrismaClient instance, talking to
+                          SQLite (backend/prisma/dev.db).
+  │
+  ▼
+middleware/errorHandler.ts Catches anything a service threw (as an AppError
+                          subclass) and turns it into { error: message } with
+                          the right status code. Express 5 auto-forwards
+                          rejected promises here, so route code just throws.
+```
+
+`backend/src/`:
+
+| Folder | What's in it |
+|---|---|
+| `routes/` | `authRoutes`, `eventRoutes` (admin CRUD + search/nearby/book), `publicEventRoutes` (unauthenticated featured-events strip), `bookingRoutes` (list-mine/cancel), `aiRoutes` (Ask AI) |
+| `controllers/` | One file per route group — `authController`, `eventController`, `bookingController`, `aiController` |
+| `services/` | Where the actual logic lives — `authService` (register/login/password-reset/email-verification), `eventService` (CRUD, search, pagination, nearby-geo, TMDB enrichment, seat layout), `bookingService` (race-safe booking/cancellation), `aiService` (natural-language → search filters) |
+| `middleware/` | `authenticate` (JWT → `req.user`), `requireAdmin` (role gate), `errorHandler` (central error→HTTP mapping) |
+| `lib/` | `prisma.ts` (client singleton), `ticketMail.ts` / `accountMail.ts` (email templates), `mailer.ts` (shared SMTP transport, with an Ethereal dev fallback — see below), `tmdbClient.ts` (movie metadata), `seatLayout.ts` (generates a Seat grid for movie/sports events), `geo.ts` (haversine distance) |
+| `utils/` | `errors.ts` (the `AppError` hierarchy → HTTP status codes), `validation.ts`, `pagination.ts`, `tokens.ts` (reset/verification token generation+hashing), `jwt.ts` |
+| `types/` | Express `Request.user` type augmentation |
+
+### Data model
+
+```
+User ──< Booking >── Event ──< Seat
+```
+
+- **User**: email/passwordHash/role, plus nullable fields for the account
+  flows — `passwordResetTokenHash`/`passwordResetExpiresAt` and
+  `emailVerified`/`emailVerificationTokenHash`. Only a *hash* of each raw
+  token is ever stored (`utils/tokens.ts`), so a database read alone can't
+  be replayed as a valid reset/verify link.
+- **Event**: the bookable thing — name/venue/city/category/dateTime/price/
+  seatsAvailable, plus optional geo coordinates (for "near me" search) and a
+  large block of optional TMDB fields (poster, overview, cast, rating —
+  populated automatically for `category: "movie"` by exact title match, and
+  left `null` if TMDB has no match or isn't configured).
+- **Booking**: links a User to an Event — ticket count, total price,
+  payment method/reference, status (`CONFIRMED`/`CANCELLED`).
+- **Seat**: only generated for `movie`/`sports` events (see
+  `lib/seatLayout.ts`) — section/row/number/tier/price/status, optionally
+  linked to the Booking that claimed it. Every other category uses the
+  plain ticket-count flow and has no Seat rows at all.
+
+### Concurrency safety
+
+Booking, cancelling, and seat-booking all run inside a Prisma
+`$transaction`, and the seat/ticket-count decrement uses an atomic
+conditional `updateMany` (`seatsAvailable: { gte: tickets }` /
+`status: AVAILABLE`) rather than "read the count, check it, write it back."
+That's what makes it safe for two people to race for the last seat — the
+loser's `updateMany` matches zero rows and gets a clean 409, instead of both
+requests succeeding and overselling the event. There's a regression test
+(`bookings.create.test.ts`) that actually fires two concurrent requests at
+the last seat and asserts exactly one wins.
+
+### Auth, password reset & email verification
+
+`authService.ts` owns all of this. Registration immediately returns a
+usable `{ user, token }` (the account isn't blocked on verifying email —
+this is a demo kata, not a product with abuse risk), but also fires off a
+verification email in the background. Password reset follows the standard
+pattern: a random 32-byte token is emailed, only its SHA-256 hash is stored,
+it expires after 1 hour, and the "forgot password" endpoint always returns
+200 whether or not the email exists (so it can't be used to enumerate
+accounts).
+
+**Email delivery** (`lib/mailer.ts`): if `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`
+are set, it sends for real. If they're not set, it automatically creates a
+free, throwaway **Ethereal Email** test inbox (via `nodemailer.createTestAccount()`)
+and logs a preview link to the server console — so ticket-confirmation,
+password-reset, and verification emails are always actually "sent" somewhere
+you can open and look at, even with zero SMTP setup. (In Jest, this fallback
+is skipped entirely so the test suite never makes a live network call.)
+
+### Pagination & sorting
+
+`GET /api/events` and `GET /api/events/search` are backward-compatible and
+**opt-in**: call them with no `page` param and you get the plain array they
+always returned (what the admin event-management table still uses). Pass
+`?page=1&pageSize=12&sortBy=price-asc` and you get back
+`{ items, total, page, pageSize, totalPages }` instead — sorting is applied
+server-side before the page is sliced, so page 2 is actually the next 12
+items in sorted order, not a client-re-sorted fragment.
+
+### Frontend
+
+`frontend/src/`:
+
+| Folder | What's in it |
+|---|---|
+| `pages/` | One component per route — `HomePage`, `EventsPage` (search/filter/sort/paginate), `LoginPage`/`RegisterPage`/`ForgotPasswordPage`/`ResetPasswordPage`/`VerifyEmailPage`, `CheckoutPage`, `MyBookingsPage`, `AdminEventsPage`, `AskAiPage` |
+| `components/` | Reusable UI — `Navbar`, `EventCard`, `BookingModal`, `EventFormModal`, `Seat3DPicker` (the 3D seat map), `ThemeToggle`, `ProtectedRoute`/`AdminRoute` guards |
+| `context/` | `AuthContext` — holds `{ user, token }`, persists to `localStorage`, exposes `login`/`register`/`logout`/`markEmailVerified` |
+| `lib/` | `api.ts` (the shared Axios instance + error-message helper), `eventHelpers.ts`, `theme.ts`, `timeGreeting.ts`, `geolocation.ts` |
+| `types/` | Shared TypeScript types mirroring the API's shapes (`Event`, `Booking`, `User`, `PaginatedEvents`, …) |
+
+Routing and auth gating live in `App.tsx`: public routes
+(`/`, `/login`, `/register`, `/forgot-password`, `/reset-password`,
+`/verify-email`) plus two guard components — `ProtectedRoute` (must be
+logged in: `/events`, `/my-bookings`, `/ask-ai`, `/checkout`) and
+`AdminRoute` (must be an `ADMIN`: `/admin`).
+
+### Design system
+
+Glassmorphism throughout (`.surface` / `.surface-strong` utility classes in
+`index.css`) — a translucent, blurred, bordered material used for the
+floating chrome (nav, modals, the auth card) and content cards, generated
+from the project's `ui-ux-pro-max` design-system skill rather than picked ad
+hoc. Full light/dark support via CSS custom properties, with explicit
+fallbacks for `prefers-reduced-transparency` and
+`@supports not (backdrop-filter)`.
 
 ## Why these choices
 
@@ -57,6 +204,13 @@ Run the test suite (uses a separate `test.db`, never your dev database):
 npm test                    # npm run test:coverage for a coverage report
 ```
 
+Optional `.env` values, all of which degrade gracefully when left blank:
+`AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` (Ask AI), `TMDB_API_KEY` (movie
+posters/overview/cast), `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` (real email
+delivery — see the Ethereal fallback above if you skip this),
+`STRIPE_SECRET_KEY` (checkout is currently a UI-only mock flow — see Known
+limitations).
+
 ### Frontend
 
 In a second terminal:
@@ -84,17 +238,24 @@ require the token's user to have the `ADMIN` role.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/auth/register` | Register (`{ email, password, role? }`), returns `{ user, token }` |
+| POST | `/auth/register` | Register (`{ email, password, role? }`), returns `{ user, token }`. Sends a verification email. |
 | POST | `/auth/login` | Login, returns `{ user, token }` |
-| GET | `/events` | List upcoming events |
-| GET | `/events/search` | Filter by `name`, `venue`, `category`, `dateFrom`/`dateTo`, `minPrice`/`maxPrice` |
+| POST | `/auth/forgot-password` | `{ email }` — always 200; emails a reset link if the account exists |
+| POST | `/auth/reset-password` | `{ token, password }` — sets a new password |
+| POST | `/auth/verify-email` | `{ token }` — marks the account's email verified |
+| POST | `/auth/resend-verification` | Re-sends the verification email to the logged-in user |
+| GET | `/events` | List upcoming events. Add `?page=&pageSize=&sortBy=` to paginate (see Architecture) |
+| GET | `/events/search` | Filter by `name`, `venue`, `city`, `category`, `dateFrom`/`dateTo`, `minPrice`/`maxPrice` — also paginates with `?page=` |
+| GET | `/events/nearby` | `?lat=&lng=&radiusKm=` geo search, optionally narrowed by `name`/`category` |
+| GET | `/events/:id/seats` | The seat map for a movie/sports event (empty array otherwise) |
 | POST | `/events` **(admin)** | Create an event |
 | PUT | `/events/:id` **(admin)** | Partially update an event |
 | DELETE | `/events/:id` **(admin)** | Delete an event (409 if it has existing bookings) |
 | POST | `/events/:id/add-seats` **(admin)** | `{ seats }` — increase capacity |
-| POST | `/events/:id/book` | `{ tickets }` — book tickets |
+| POST | `/events/:id/book` | `{ tickets }` or `{ seatIds }` — book tickets |
 | GET | `/bookings/me` | List the caller's bookings |
 | POST | `/bookings/:id/cancel` | Cancel a booking you own, before the event starts |
+| POST | `/ai/ask` | Natural-language event search |
 
 ## Design decisions worth knowing about
 
@@ -118,6 +279,10 @@ require the token's user to have the `ADMIN` role.
 - **Error shape**: every failure responds `{ "error": "<message>" }` with an
   appropriate status code (400/401/403/404/409), handled by one central
   Express error-handling middleware so route code just throws.
+- **Password reset & email verification don't require SMTP to work end to
+  end.** The Ethereal fallback (see Architecture) means the whole flow is
+  testable locally with zero email-provider setup — useful for a reviewer
+  who just cloned the repo.
 
 ## Screenshots
 
@@ -179,6 +344,12 @@ rather than written solo and then AI-reviewed.
   against that design system's own pre-delivery checklist (contrast, focus
   states, `cursor-pointer`, reduced-motion, responsive layout) — see the
   findings and fixes in the commit history for anything flagged there.
+- **Post-submission hardening.** A follow-up pass (same assistant, later
+  session) audited the shipped app against a real-product checklist and
+  closed several gaps test-first: pagination for the event list/search
+  endpoints, password reset, email verification, and an Apple HIG-informed
+  pass on the auth pages (inline field validation, loading states,
+  contrast, consistent brand iconography).
 - **This README, the test report, and the AI-usage reflection itself**
   were drafted by the assistant and reviewed/edited by me before
   committing, same as the code.
@@ -199,10 +370,14 @@ be made explicit and testable up front rather than discovered while coding.
 
 ## Known limitations
 
+- **Checkout is a UI-only mock.** `CheckoutPage` collects card/UPI/bank
+  details for show and books the ticket directly against the backend with a
+  randomly generated payment reference — no real payment gateway
+  (Stripe/PayPal) is wired up yet, and no card data is ever sent anywhere.
 - `PUT /api/events/:id` lets an admin set `seatsAvailable` below the number
   of tickets already booked against that event. The kata doesn't specify
   behavior here (what should happen to existing bookings that now exceed
   capacity?), so it's left as the admin's responsibility rather than guessed
   at.
-- No rate limiting, request logging, or production hardening (HTTPS,
-  helmet, etc.) — out of scope for a local-first kata submission.
+- No CI pipeline, rate limiting, request logging, or production hardening
+  (HTTPS, helmet, etc.) — out of scope for a local-first kata submission.

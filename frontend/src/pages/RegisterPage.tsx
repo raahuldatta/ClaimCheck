@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { Search, Zap, Settings2, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Search, Zap, Settings2, Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, TicketCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/api';
 
@@ -12,6 +12,20 @@ const HIGHLIGHTS = [
   { icon: Settings2, text: 'Register as an organizer to run your own events - no approval step.' },
 ];
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateEmail(value: string) {
+  if (!value) return 'Enter your email address.';
+  if (!EMAIL_PATTERN.test(value)) return 'Enter a valid email address.';
+  return undefined;
+}
+
+function validatePassword(value: string) {
+  if (!value) return 'Choose a password.';
+  if (value.length < 6) return 'Choose a password with at least 6 characters.';
+  return undefined;
+}
+
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -19,6 +33,7 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<'USER' | 'ADMIN'>('USER');
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -48,6 +63,13 @@ export function RegisterPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const emailError = validateEmail(email);
+    const passwordError = validatePassword(password);
+    if (emailError || passwordError) {
+      setFieldErrors({ email: emailError, password: passwordError });
+      return;
+    }
+    setFieldErrors({});
     setError(null);
     setIsSubmitting(true);
     try {
@@ -90,8 +112,8 @@ export function RegisterPage() {
       </div>
 
       <div className="auth-card surface-strong w-full max-w-xl rounded-3xl p-8 sm:p-12">
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-2xl font-semibold text-on-accent shadow-lg">
-          C
+        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-lg">
+          <TicketCheck className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
         </div>
         <h2 className="text-center font-display text-3xl font-semibold text-foreground">Create an account</h2>
         <p className="mt-3 text-center text-base text-muted-foreground">Register to start booking event tickets.</p>
@@ -112,10 +134,23 @@ export function RegisterPage() {
                 required
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-border bg-muted py-3.5 pr-4 pl-11 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                onBlur={(e) => setFieldErrors((prev) => ({ ...prev, email: validateEmail(e.target.value) }))}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                className={`w-full rounded-xl border bg-muted py-3.5 pr-4 pl-11 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30 ${
+                  fieldErrors.email ? 'border-destructive focus:border-destructive' : 'border-border focus:border-accent'
+                }`}
               />
             </div>
+            {fieldErrors.email && (
+              <p id="email-error" className="mt-1.5 text-sm text-destructive">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
 
           <div>
@@ -134,8 +169,16 @@ export function RegisterPage() {
                 minLength={6}
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-border bg-muted py-3.5 pr-11 pl-11 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                onBlur={(e) => setFieldErrors((prev) => ({ ...prev, password: validatePassword(e.target.value) }))}
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'password-error' : 'password-hint'}
+                className={`w-full rounded-xl border bg-muted py-3.5 pr-11 pl-11 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30 ${
+                  fieldErrors.password ? 'border-destructive focus:border-destructive' : 'border-border focus:border-accent'
+                }`}
               />
               <button
                 type="button"
@@ -146,7 +189,15 @@ export function RegisterPage() {
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">At least 6 characters.</p>
+            {fieldErrors.password ? (
+              <p id="password-error" className="mt-1.5 text-sm text-destructive">
+                {fieldErrors.password}
+              </p>
+            ) : (
+              <p id="password-hint" className="mt-1.5 text-sm text-muted-foreground">
+                At least 6 characters.
+              </p>
+            )}
           </div>
 
           <fieldset>
@@ -171,11 +222,11 @@ export function RegisterPage() {
                     />
                     {r === 'USER' ? 'Attendee' : 'Organizer'}
                   </span>
-                  <span className="pl-6 text-xs">{r === 'USER' ? 'Book tickets' : 'Manage events'}</span>
+                  <span className="pl-6 text-sm">{r === 'USER' ? 'Book tickets' : 'Manage events'}</span>
                 </label>
               ))}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground">
               Demo convenience: organizer accounts can create and manage events. No approval step in this build.
             </p>
           </fieldset>
@@ -191,8 +242,17 @@ export function RegisterPage() {
             disabled={isSubmitting}
             className="group mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-base font-semibold text-on-accent shadow-lg transition-all hover:-translate-y-0.5 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? 'Creating account…' : 'Create account'}
-            {!isSubmitting && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Creating account…
+              </>
+            ) : (
+              <>
+                Create account
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </>
+            )}
           </button>
         </form>
 

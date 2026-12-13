@@ -9,6 +9,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, role?: 'USER' | 'ADMIN') => Promise<void>;
   logout: () => void;
+  markEmailVerified: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -67,8 +68,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STORAGE_KEY);
   }
 
+  function markEmailVerified() {
+    setUser((current) => {
+      if (!current || !token) return current;
+      const nextUser = { ...current, emailVerified: true };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ user: nextUser, token }));
+      return nextUser;
+    });
+  }
+
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, register, logout, markEmailVerified }}>
       {children}
     </AuthContext.Provider>
   );

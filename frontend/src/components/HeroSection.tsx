@@ -84,7 +84,10 @@ export function HeroSection({ categories, isSignedIn, upcomingCount }: HeroSecti
           {upcomingCount > 0 ? `${upcomingCount} featured events coming up` : 'Tickets for every kind of night out'}
         </span>
 
-        <h1 className="hero-in mt-6 font-display text-5xl font-semibold leading-[1.02] tracking-tight text-foreground sm:text-7xl">
+        <h1
+          aria-label={`Find your next ${heroCopy.highlight}`}
+          className="hero-in mt-6 font-display text-5xl font-semibold leading-[1.02] tracking-tight text-foreground sm:text-7xl"
+        >
           Find your next{' '}
           <span className="relative inline-block whitespace-nowrap">
             <span className="hero-gradient-text">{heroCopy.highlight}</span>

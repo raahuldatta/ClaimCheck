@@ -1,5 +1,5 @@
-import nodemailer from 'nodemailer';
 import { prisma } from './prisma';
+import { sendMail } from './mailer';
 
 export async function sendTicketEmail(bookingId: string): Promise<void> {
   const booking = await prisma.booking.findUnique({
@@ -7,11 +7,6 @@ export async function sendTicketEmail(bookingId: string): Promise<void> {
     include: { event: true, user: true, seats: true },
   });
   if (!booking) return;
-
-  const host = process.env.SMTP_HOST;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-  const from = process.env.MAIL_FROM ?? 'ClaimCheck <tickets@claimcheck.local>';
 
   const seatLabels = booking.seats
     .map((seat) => [seat.section, seat.row, seat.number].filter(Boolean).join(' / '))
@@ -37,20 +32,7 @@ export async function sendTicketEmail(bookingId: string): Promise<void> {
     </div>
   `;
 
-  if (!host || !user || !pass) {
-    console.log(`[ticketMail] SMTP not configured; ticket email for ${booking.user.email} queued but not sent.`);
-    return;
-  }
-
-  const transport = nodemailer.createTransport({
-    host,
-    port: Number(process.env.SMTP_PORT ?? 587),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: { user, pass },
-  });
-
-  await transport.sendMail({
-    from,
+  await sendMail({
     to: booking.user.email,
     subject: `Ticket confirmed - ${booking.event.name}`,
     text: `Ticket confirmed for ${booking.event.name}. Booking code: ${booking.id}. Tickets: ${booking.tickets}.`,

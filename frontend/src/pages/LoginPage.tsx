@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { Search, Zap, Undo2, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Search, Zap, Undo2, Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, TicketCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/api';
 
@@ -12,12 +12,26 @@ const HIGHLIGHTS = [
   { icon: Undo2, text: "Change your mind and cancel anytime before it starts." },
 ];
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateEmail(value: string) {
+  if (!value) return 'Enter your email address.';
+  if (!EMAIL_PATTERN.test(value)) return 'Enter a valid email address.';
+  return undefined;
+}
+
+function validatePassword(value: string) {
+  if (!value) return 'Enter your password.';
+  return undefined;
+}
+
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -47,6 +61,13 @@ export function LoginPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const emailError = validateEmail(email);
+    const passwordError = validatePassword(password);
+    if (emailError || passwordError) {
+      setFieldErrors({ email: emailError, password: passwordError });
+      return;
+    }
+    setFieldErrors({});
     setError(null);
     setIsSubmitting(true);
     try {
@@ -90,8 +111,8 @@ export function LoginPage() {
       </div>
 
       <div className="auth-card surface-strong w-full max-w-md rounded-3xl p-8 sm:p-10">
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-2xl font-semibold text-on-accent shadow-lg">
-          C
+        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-lg">
+          <TicketCheck className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
         </div>
         <h2 className="text-center font-display text-3xl font-semibold text-foreground">Log in</h2>
         <p className="mt-3 text-center text-base text-muted-foreground">
@@ -114,16 +135,34 @@ export function LoginPage() {
                 required
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-border bg-muted py-3.5 pr-4 pl-11 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                onBlur={(e) => setFieldErrors((prev) => ({ ...prev, email: validateEmail(e.target.value) }))}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                className={`w-full rounded-xl border bg-muted py-3.5 pr-4 pl-11 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30 ${
+                  fieldErrors.email ? 'border-destructive focus:border-destructive' : 'border-border focus:border-accent'
+                }`}
               />
             </div>
+            {fieldErrors.email && (
+              <p id="email-error" className="mt-1.5 text-sm text-destructive">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">
-              Password
-            </label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label htmlFor="password" className="block text-sm font-medium text-foreground">
+                Password
+              </label>
+              <Link to="/forgot-password" className="text-sm font-medium text-accent-ink hover:underline">
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <Lock
                 aria-hidden="true"
@@ -135,8 +174,16 @@ export function LoginPage() {
                 required
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-border bg-muted py-3.5 pr-11 pl-11 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                onBlur={(e) => setFieldErrors((prev) => ({ ...prev, password: validatePassword(e.target.value) }))}
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+                className={`w-full rounded-xl border bg-muted py-3.5 pr-11 pl-11 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring/30 ${
+                  fieldErrors.password ? 'border-destructive focus:border-destructive' : 'border-border focus:border-accent'
+                }`}
               />
               <button
                 type="button"
@@ -147,6 +194,11 @@ export function LoginPage() {
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            {fieldErrors.password && (
+              <p id="password-error" className="mt-1.5 text-sm text-destructive">
+                {fieldErrors.password}
+              </p>
+            )}
           </div>
 
           {error && (
@@ -160,8 +212,17 @@ export function LoginPage() {
             disabled={isSubmitting}
             className="group mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-base font-semibold text-on-accent shadow-lg transition-all hover:-translate-y-0.5 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? 'Logging in…' : 'Log in'}
-            {!isSubmitting && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Logging in…
+              </>
+            ) : (
+              <>
+                Log in
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </>
+            )}
           </button>
         </form>
 

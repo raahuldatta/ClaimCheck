@@ -149,7 +149,7 @@ export function AskAiPage() {
                   key={s}
                   type="button"
                   onClick={() => setMessage(s)}
-                  className="rounded-2xl border border-border bg-card p-4 text-left text-sm text-foreground transition-all hover:-translate-y-1 hover:border-accent/40 hover:shadow-lg"
+                  className="surface rounded-2xl p-4 text-left text-sm text-foreground transition-all hover:-translate-y-1 hover:border-accent/40"
                 >
                   {s}
                 </button>

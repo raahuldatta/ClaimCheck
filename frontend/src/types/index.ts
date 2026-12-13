@@ -5,6 +5,7 @@ export interface User {
   id: string;
   email: string;
   role: Role;
+  emailVerified: boolean;
 }
 
 export interface TmdbCastMember {
@@ -76,6 +77,14 @@ export interface Booking {
   bookedAt: string;
   status: BookingStatus;
   event: Event;
+}
+
+export interface PaginatedEvents {
+  items: Event[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface EventSearchParams {

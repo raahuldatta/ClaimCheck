@@ -169,6 +169,39 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
   return event;
 }
 
+export type EventSortOption = 'date-asc' | 'date-desc' | 'price-asc' | 'price-desc' | 'name';
+const EVENT_SORT_OPTIONS: EventSortOption[] = ['date-asc', 'date-desc', 'price-asc', 'price-desc', 'name'];
+
+export function isEventSortOption(value: unknown): value is EventSortOption {
+  return typeof value === 'string' && (EVENT_SORT_OPTIONS as string[]).includes(value);
+}
+
+/** Applied in the controller after a list/search fetch, so pagination
+    slices a sorted array instead of fetching unsorted and sorting a page
+    out of order. Soonest-first (the services' own default order) when no
+    sort, or an unrecognized one, is given. */
+export function sortEvents(events: Event[], sortBy: unknown): Event[] {
+  const option = isEventSortOption(sortBy) ? sortBy : 'date-asc';
+  const sorted = [...events];
+  switch (option) {
+    case 'date-desc':
+      sorted.sort((a, b) => b.dateTime.getTime() - a.dateTime.getTime());
+      break;
+    case 'price-asc':
+      sorted.sort((a, b) => a.price - b.price);
+      break;
+    case 'price-desc':
+      sorted.sort((a, b) => b.price - a.price);
+      break;
+    case 'name':
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+      break;
+    default:
+      sorted.sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime());
+  }
+  return sorted;
+}
+
 export async function listUpcomingEvents(): Promise<Event[]> {
   return prisma.event.findMany({
     where: { dateTime: { gt: new Date() } },

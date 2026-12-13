@@ -29,6 +29,18 @@ model User {
   role         Role      @default(USER)
   createdAt    DateTime  @default(now())
   bookings     Booking[]
+
+  // Account recovery. Nullable - most users never have a reset in flight.
+  // A hash of the token is stored, not the raw value, so a DB read alone
+  // can't be used to reset someone's password.
+  passwordResetTokenHash String?   @unique
+  passwordResetExpiresAt DateTime?
+
+  // Email verification. New accounts start unverified but aren't blocked
+  // from logging in (this is a demo kata, not a product with abuse risk) -
+  // the frontend just shows a banner prompting verification.
+  emailVerified               Boolean  @default(false)
+  emailVerificationTokenHash  String?  @unique
 }
 
 model Event {

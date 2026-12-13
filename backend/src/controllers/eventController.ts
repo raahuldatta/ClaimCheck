@@ -1,14 +1,16 @@
 import { Request, Response } from 'express';
 import * as eventService from '../services/eventService';
+import { paginate, parsePaginationParams } from '../utils/pagination';
 
 export async function createEventHandler(req: Request, res: Response): Promise<void> {
   const event = await eventService.createEvent(req.body);
   res.status(201).json(event);
 }
 
-export async function listEventsHandler(_req: Request, res: Response): Promise<void> {
-  const events = await eventService.listUpcomingEvents();
-  res.status(200).json(events);
+export async function listEventsHandler(req: Request, res: Response): Promise<void> {
+  const events = eventService.sortEvents(await eventService.listUpcomingEvents(), req.query.sortBy);
+  const pagination = parsePaginationParams(req.query);
+  res.status(200).json(pagination ? paginate(events, pagination) : events);
 }
 
 export async function listFeaturedEventsHandler(_req: Request, res: Response): Promise<void> {
@@ -17,8 +19,12 @@ export async function listFeaturedEventsHandler(_req: Request, res: Response): P
 }
 
 export async function searchEventsHandler(req: Request, res: Response): Promise<void> {
-  const events = await eventService.searchEvents(req.query as eventService.EventSearchFilters);
-  res.status(200).json(events);
+  const events = eventService.sortEvents(
+    await eventService.searchEvents(req.query as eventService.EventSearchFilters),
+    req.query.sortBy,
+  );
+  const pagination = parsePaginationParams(req.query);
+  res.status(200).json(pagination ? paginate(events, pagination) : events);
 }
 
 export async function nearbyEventsHandler(req: Request, res: Response): Promise<void> {

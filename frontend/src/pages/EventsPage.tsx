@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, getErrorMessage } from '../lib/api';
-import type { Event, EventSearchParams } from '../types';
+import type { Event, EventSearchParams, PaginatedEvents } from '../types';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
 import { Seat3DPicker } from '../components/Seat3DPicker';
 import { hasSeatMap } from '../lib/eventHelpers';
 
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'movie'];
+const PAGE_SIZE = 12;
 const SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
   'name',
   'venue',
@@ -43,6 +45,9 @@ export function EventsPage() {
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<EventSearchParams>(() => filtersFromSearchParams(searchParams));
   const [sortBy, setSortBy] = useState<SortOption>('date-asc');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalEvents, setTotalEvents] = useState(0);
   const [filterError, setFilterError] = useState<string | null>(null);
   const [bookingEvent, setBookingEvent] = useState<Event | null>(null);
   const [seatPickerEvent, setSeatPickerEvent] = useState<Event | null>(null);
@@ -64,15 +69,16 @@ export function EventsPage() {
     { scope: pageRef },
   );
 
-  async function loadEvents(activeFilters: EventSearchParams) {
+  async function loadEvents(activeFilters: EventSearchParams, activeSortBy: SortOption, activePage: number) {
     setIsLoading(true);
     setError(null);
     try {
       const hasFilters = Object.values(activeFilters).some((v) => v);
-      const { data } = hasFilters
-        ? await api.get('/events/search', { params: activeFilters })
-        : await api.get('/events');
-      setEvents(data);
+      const params = { ...activeFilters, sortBy: activeSortBy, page: activePage, pageSize: PAGE_SIZE };
+      const { data } = await api.get<PaginatedEvents>(hasFilters ? '/events/search' : '/events', { params });
+      setEvents(data.items);
+      setTotalPages(data.totalPages);
+      setTotalEvents(data.total);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -81,9 +87,22 @@ export function EventsPage() {
   }
 
   useEffect(() => {
-    loadEvents(filters);
+    loadEvents(filters, sortBy, page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function handleSortChange(next: SortOption) {
+    setSortBy(next);
+    setPage(1);
+    loadEvents(filters, next, 1);
+  }
+
+  function goToPage(next: number) {
+    if (next < 1 || next > totalPages || next === page) return;
+    setPage(next);
+    loadEvents(filters, sortBy, next);
+    gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   useGSAP(
     () => {
@@ -127,23 +146,17 @@ export function EventsPage() {
       setFilterError('Minimum price cannot be higher than maximum price.');
       return;
     }
-    loadEvents(filters);
+    setPage(1);
+    loadEvents(filters, sortBy, 1);
   }
 
   function handleFilterReset() {
     setFilters({});
     setFilterError(null);
     setSortBy('date-asc');
-    loadEvents({});
+    setPage(1);
+    loadEvents({}, 'date-asc', 1);
   }
-
-  const sortedEvents = [...events].sort((a, b) => {
-    if (sortBy === 'date-desc') return new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime();
-    if (sortBy === 'price-asc') return a.price - b.price;
-    if (sortBy === 'price-desc') return b.price - a.price;
-    if (sortBy === 'name') return a.name.localeCompare(b.name);
-    return new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime();
-  });
 
   function handleCheckoutBooking(tickets: number) {
     if (!bookingEvent) return;
@@ -223,7 +236,7 @@ export function EventsPage() {
       {error && (
         <div role="alert" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           <span>{error}</span>
-          <button type="button" onClick={() => loadEvents(filters)} className="cursor-pointer rounded-full border border-destructive/30 px-3 py-1.5 font-semibold">
+          <button type="button" onClick={() => loadEvents(filters, sortBy, page)} className="cursor-pointer rounded-full border border-destructive/30 px-3 py-1.5 font-semibold">
             Retry
           </button>
         </div>
@@ -243,11 +256,11 @@ export function EventsPage() {
         <>
           <div className="mt-6 flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              {sortedEvents.length} {sortedEvents.length === 1 ? 'event' : 'events'}
+              {totalEvents} {totalEvents === 1 ? 'event' : 'events'}
             </p>
             <label className="flex items-center gap-2 text-sm text-muted-foreground" htmlFor="event-sort">
               Sort
-              <select id="event-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)} className="cursor-pointer rounded-full border border-border bg-muted px-3 py-2 text-foreground">
+              <select id="event-sort" value={sortBy} onChange={(e) => handleSortChange(e.target.value as SortOption)} className="cursor-pointer rounded-full border border-border bg-muted px-3 py-2 text-foreground">
                 <option value="date-asc">Soonest</option>
                 <option value="date-desc">Latest</option>
                 <option value="price-asc">Lowest price</option>
@@ -257,10 +270,36 @@ export function EventsPage() {
             </label>
           </div>
           <div ref={gridRef} className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-            {sortedEvents.map((event) => (
+            {events.map((event) => (
               <EventCard key={event.id} event={event} onBook={handleBookRequest} />
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <nav aria-label="Events pagination" className="mt-8 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => goToPage(page - 1)}
+                disabled={page === 1}
+                aria-label="Previous page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <p className="min-w-[90px] text-center text-sm text-muted-foreground" aria-live="polite">
+                Page {page} of {totalPages}
+              </p>
+              <button
+                type="button"
+                onClick={() => goToPage(page + 1)}
+                disabled={page === totalPages}
+                aria-label="Next page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </nav>
+          )}
         </>
       )}
 

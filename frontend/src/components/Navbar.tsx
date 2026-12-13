@@ -15,6 +15,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from './ThemeToggle';
+import PillNav from './PillNav';
+
+function RouterLink({
+  href,
+  ...props
+}: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href?: string }) {
+  return <NavLink to={href ?? '/'} {...props} />;
+}
 
 function NavTab({
   to,
@@ -93,37 +101,54 @@ export function Navbar() {
   return (
     <header
       ref={headerRef}
-      className="surface-strong sticky top-3 z-40 mx-3 mt-3 rounded-2xl sm:mx-6 sm:mt-5 sm:top-5 sm:rounded-full"
+      className="surface-strong sticky top-3 z-40 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full sm:top-4"
     >
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+      <nav className="flex items-center justify-between gap-2 px-2.5 py-1.5 sm:gap-3 sm:px-4">
         <NavLink
           to="/"
-          className="flex items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex items-center gap-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-on-primary shadow-sm">
-            <TicketCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-on-primary shadow-sm">
+            <TicketCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </span>
-          <span className="font-display text-base font-semibold tracking-tight text-foreground sm:text-lg">
+          <span className="font-display text-sm font-semibold tracking-tight text-foreground sm:text-base">
             ClaimCheck
           </span>
         </NavLink>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           <ThemeToggle />
 
           {user ? (
             <>
               <div className="hidden items-center gap-1 md:flex">
-                <NavTab to="/events" icon={<CalendarDays className="h-4 w-4" />}>Events</NavTab>
-                <NavTab to="/my-bookings" icon={<TicketCheck className="h-4 w-4" />}>My Bookings</NavTab>
-                <NavTab to="/ask-ai" icon={<Sparkles className="h-4 w-4" />}>Ask AI</NavTab>
-                {user.role === 'ADMIN' && (
-                  <NavTab to="/admin" icon={<ShieldCheck className="h-4 w-4" />}>Admin</NavTab>
-                )}
+                <PillNav
+                  logo={<TicketCheck className="h-5 w-5" />}
+                  logoHref="/"
+                  logoAlt="ClaimCheck"
+                  linkComponent={RouterLink}
+                  activeHref={location.pathname}
+                  theme="light"
+                  layout="joined"
+                  size="sm"
+                  surface="none"
+                  itemStyle="plain"
+                  hoverEffect="fill"
+                  indicator="dot"
+                  collapse="never"
+                  items={[
+                    { label: 'Events', href: '/events', icon: <CalendarDays /> },
+                    { label: 'My Bookings', href: '/my-bookings', icon: <TicketCheck /> },
+                    { label: 'Ask AI', href: '/ask-ai', icon: <Sparkles /> },
+                    ...(user.role === 'ADMIN'
+                      ? [{ label: 'Admin', href: '/admin', icon: <ShieldCheck /> }]
+                      : []),
+                  ]}
+                />
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="ml-1 flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="ml-1 flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   title={`Log out ${user.email}`}
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -133,24 +158,24 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
-                className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+                className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
                 aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={menuOpen}
               >
-                {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
             </>
           ) : (
             <>
               <NavLink
                 to="/login"
-                className="rounded-full px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-full px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Log in
               </NavLink>
               <NavLink
                 to="/register"
-                className="cursor-pointer rounded-full bg-accent px-3.5 py-2 text-sm font-semibold text-on-accent shadow-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
+                className="cursor-pointer rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent shadow-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Register
               </NavLink>
@@ -163,7 +188,7 @@ export function Navbar() {
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="border-t border-border px-3 pb-3 pt-2 md:hidden"
+          className="min-w-[220px] border-t border-border px-3 pb-3 pt-2 md:hidden"
         >
           <div className="grid gap-1">
             <NavTab mobile to="/events" icon={<CalendarDays className="h-4 w-4" />} onNavigate={() => setMenuOpen(false)}>Events</NavTab>
