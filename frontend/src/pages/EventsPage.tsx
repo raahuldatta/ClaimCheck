@@ -4,7 +4,14 @@ import gsap from 'gsap';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, getErrorMessage } from '../lib/api';
-import type { Event, EventSearchParams, PaginatedEvents } from '../types';
+import type {
+  Event,
+  EventSearchParams,
+  PaginatedEvents,
+  TmdbMovieRegion,
+  TmdbUpcomingMovie,
+  TmdbUpcomingMoviesPage,
+} from '../types';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
 import { Seat3DPicker } from '../components/Seat3DPicker';
@@ -24,6 +31,26 @@ const SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
 ];
 type SortOption = 'date-asc' | 'date-desc' | 'price-asc' | 'price-desc' | 'name';
 
+function formatReleaseDate(value: string | null): string {
+  if (!value) return 'Release date not announced';
+  return new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+}
+
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code.toUpperCase();
+  } catch {
+    return code.toUpperCase();
+  }
+}
+
+function matchesReleaseDateRange(movie: TmdbUpcomingMovie, filters: EventSearchParams): boolean {
+  if (!movie.releaseDate) return !filters.dateFrom && !filters.dateTo;
+  if (filters.dateFrom && movie.releaseDate < filters.dateFrom) return false;
+  if (filters.dateTo && movie.releaseDate > filters.dateTo) return false;
+  return true;
+}
+
 // Seeds the filter form from the URL once, on first render - this is what
 // lets the homepage's search bar and category chips link straight into a
 // pre-filtered /events?category=... instead of landing on the unfiltered
@@ -41,6 +68,10 @@ export function EventsPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [events, setEvents] = useState<Event[]>([]);
+  const [upcomingMovies, setUpcomingMovies] = useState<TmdbUpcomingMovie[]>([]);
+  const [movieRegions, setMovieRegions] = useState<TmdbMovieRegion[]>([]);
+  const [movieRegion, setMovieRegion] = useState('');
+  const [movieError, setMovieError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<EventSearchParams>(() => filtersFromSearchParams(searchParams));
@@ -53,6 +84,30 @@ export function EventsPage() {
   const [seatPickerEvent, setSeatPickerEvent] = useState<Event | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
+  const movieCategorySelected = filters.category === 'movie';
+
+  useEffect(() => {
+    if (!movieCategorySelected) {
+      setMovieRegions([]);
+      setMovieRegion('');
+      setMovieError(null);
+      return;
+    }
+
+    let active = true;
+    api
+      .get<TmdbMovieRegion[]>('/public/movies/regions')
+      .then(({ data }) => {
+        if (active) setMovieRegions(data);
+      })
+      .catch((err: unknown) => {
+        if (active) setMovieError(getErrorMessage(err));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [movieCategorySelected]);
 
   useGSAP(
     () => {
@@ -72,18 +127,45 @@ export function EventsPage() {
   async function loadEvents(activeFilters: EventSearchParams, activeSortBy: SortOption, activePage: number) {
     setIsLoading(true);
     setError(null);
-    try {
-      const hasFilters = Object.values(activeFilters).some((v) => v);
-      const params = { ...activeFilters, sortBy: activeSortBy, page: activePage, pageSize: PAGE_SIZE };
-      const { data } = await api.get<PaginatedEvents>(hasFilters ? '/events/search' : '/events', { params });
-      setEvents(data.items);
-      setTotalPages(data.totalPages);
-      setTotalEvents(data.total);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setIsLoading(false);
+    setMovieError(null);
+    const hasFilters = Object.values(activeFilters).some((v) => v);
+    const params = { ...activeFilters, sortBy: activeSortBy, page: activePage, pageSize: PAGE_SIZE };
+    const eventRequest = api.get<PaginatedEvents>(hasFilters ? '/events/search' : '/events', { params });
+    const movieRequest =
+      activeFilters.category === 'movie'
+        ? api.get<TmdbUpcomingMoviesPage>('/public/movies/upcoming', {
+            params: {
+              page: activePage,
+              ...(movieRegion ? { region: movieRegion } : {}),
+              ...(activeFilters.name?.trim() ? { query: activeFilters.name.trim() } : {}),
+            },
+          })
+        : Promise.resolve(null);
+
+    const [eventResult, movieResult] = await Promise.allSettled([eventRequest, movieRequest]);
+
+    if (eventResult.status === 'fulfilled') {
+      setEvents(eventResult.value.data.items);
+      setTotalEvents(eventResult.value.data.total);
+    } else {
+      setEvents([]);
+      setTotalEvents(0);
+      setError(getErrorMessage(eventResult.reason));
     }
+
+    if (activeFilters.category === 'movie' && movieResult.status === 'fulfilled' && movieResult.value) {
+      setUpcomingMovies(movieResult.value.data.movies);
+      setTotalPages(Math.max(eventResult.status === 'fulfilled' ? eventResult.value.data.totalPages : 1, movieResult.value.data.totalPages));
+    } else if (activeFilters.category === 'movie') {
+      setUpcomingMovies([]);
+      setTotalPages(eventResult.status === 'fulfilled' ? eventResult.value.data.totalPages : 1);
+      if (movieResult.status === 'rejected') setMovieError(getErrorMessage(movieResult.reason));
+    } else {
+      setUpcomingMovies([]);
+      setTotalPages(eventResult.status === 'fulfilled' ? eventResult.value.data.totalPages : 1);
+    }
+
+    setIsLoading(false);
   }
 
   useEffect(() => {
@@ -152,6 +234,7 @@ export function EventsPage() {
 
   function handleFilterReset() {
     setFilters({});
+    setMovieRegion('');
     setFilterError(null);
     setSortBy('date-asc');
     setPage(1);
@@ -191,7 +274,7 @@ export function EventsPage() {
         className="events-in surface mt-6 grid grid-cols-1 gap-3 rounded-2xl p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <label className="sr-only" htmlFor="event-name-filter">Event name</label>
-        <input id="event-name-filter" type="text" placeholder="Event name" value={filters.name ?? ''} onChange={(e) => setFilters((f) => ({ ...f, name: e.target.value }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
+        <input id="event-name-filter" type="text" placeholder={movieCategorySelected ? 'Movie title' : 'Event name'} value={filters.name ?? ''} onChange={(e) => setFilters((f) => ({ ...f, name: e.target.value }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
         <label className="sr-only" htmlFor="event-venue-filter">Venue</label>
         <input id="event-venue-filter" type="text" placeholder="Venue" value={filters.venue ?? ''} onChange={(e) => setFilters((f) => ({ ...f, venue: e.target.value }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
         <label className="sr-only" htmlFor="event-city-filter">City</label>
@@ -201,6 +284,22 @@ export function EventsPage() {
           <option value="">All categories</option>
           {CATEGORIES.map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
         </select>
+        {movieCategorySelected && (
+          <label className="text-xs text-muted-foreground" htmlFor="movie-release-region">
+            Release region
+            <select
+              id="movie-release-region"
+              value={movieRegion}
+              onChange={(e) => setMovieRegion(e.target.value)}
+              className="mt-1 block w-full cursor-pointer rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
+            >
+              <option value="">All regions</option>
+              {movieRegions.map((region) => (
+                <option key={region.code} value={region.code}>{region.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="text-xs text-muted-foreground" htmlFor="event-date-from">From date
           <input id="event-date-from" type="date" value={filters.dateFrom ?? ''} onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value || undefined }))} className="mt-1 block w-full rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground" />
         </label>
@@ -241,42 +340,120 @@ export function EventsPage() {
           </button>
         </div>
       )}
+      {movieError && movieCategorySelected && (
+        <p role="alert" className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          TMDB upcoming movie search failed: {movieError}
+        </p>
+      )}
 
       {isLoading ? (
         <p className="mt-10 text-center text-muted-foreground">Loading events…</p>
-      ) : events.length === 0 ? (
-        <div className="surface mt-6 rounded-2xl px-6 py-10 text-center">
-          <p className="font-display text-xl font-semibold text-foreground">No events match these filters</p>
-          <p className="mt-2 text-sm text-muted-foreground">Try widening the date, price, or location range.</p>
-          <button type="button" onClick={handleFilterReset} className="mt-5 cursor-pointer rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent">
-            Clear all filters
-          </button>
-        </div>
       ) : (
         <>
-          <div className="mt-6 flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-              {totalEvents} {totalEvents === 1 ? 'event' : 'events'}
-            </p>
-            <label className="flex items-center gap-2 text-sm text-muted-foreground" htmlFor="event-sort">
-              Sort
-              <select id="event-sort" value={sortBy} onChange={(e) => handleSortChange(e.target.value as SortOption)} className="cursor-pointer rounded-full border border-border bg-muted px-3 py-2 text-foreground">
-                <option value="date-asc">Soonest</option>
-                <option value="date-desc">Latest</option>
-                <option value="price-asc">Lowest price</option>
-                <option value="price-desc">Highest price</option>
-                <option value="name">Name A-Z</option>
-              </select>
-            </label>
-          </div>
-          <div ref={gridRef} className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-            {events.map((event) => (
-              <EventCard key={event.id} event={event} onBook={handleBookRequest} />
-            ))}
-          </div>
+          {movieCategorySelected && (
+            <section aria-labelledby="upcoming-movies-heading" className="mt-6">
+              <div className="mb-4">
+                <h2 id="upcoming-movies-heading" className="font-display text-2xl font-semibold text-foreground">
+                  Coming soon
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Upcoming movie releases from TMDB{movieRegion ? ` · ${movieRegions.find((region) => region.code === movieRegion)?.name ?? movieRegion}` : ''}.
+                  Venue, ticket price, and availability below apply only to local showtimes.
+                </p>
+              </div>
+              {upcomingMovies.filter((movie) => matchesReleaseDateRange(movie, filters)).length > 0 ? (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {upcomingMovies
+                    .filter((movie) => matchesReleaseDateRange(movie, filters))
+                    .map((movie) => (
+                      <article key={movie.id} className="surface flex min-h-48 gap-4 rounded-2xl p-4">
+                        {movie.posterUrl && (
+                          <img
+                            src={movie.posterUrl}
+                            alt={`Poster for ${movie.title}`}
+                            loading="lazy"
+                            className="w-24 shrink-0 self-start rounded-xl object-cover sm:w-28"
+                          />
+                        )}
+                        <div className="flex min-w-0 flex-col">
+                          <h3 className="font-display text-lg font-semibold text-foreground">{movie.title}</h3>
+                          {movie.originalTitle !== movie.title && (
+                            <p className="mt-1 text-sm text-muted-foreground">{movie.originalTitle}</p>
+                          )}
+                          <p className="mt-2 text-sm font-medium text-accent-ink">
+                            {formatReleaseDate(movie.releaseDate)}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Original language: {languageName(movie.originalLanguage)}
+                          </p>
+                          <a
+                            href={movie.tmdbUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-auto pt-3 text-sm font-semibold text-accent-ink underline underline-offset-2"
+                          >
+                            Details on TMDB
+                          </a>
+                        </div>
+                      </article>
+                    ))}
+                </div>
+              ) : (
+                !movieError && (
+                  <p className="surface rounded-2xl px-5 py-6 text-sm text-muted-foreground">
+                    No upcoming TMDB releases match this movie title and release-date range.
+                  </p>
+                )
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                Release listings are provided by{' '}
+                <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" className="underline">
+                  TMDB
+                </a>
+                . They are not local cinema listings or ticket offers.
+              </p>
+            </section>
+          )}
 
+          {events.length === 0 ? (
+            <div className="surface mt-6 rounded-2xl px-6 py-10 text-center">
+              <p className="font-display text-xl font-semibold text-foreground">
+                {movieCategorySelected ? 'No local showtimes match these filters' : 'No events match these filters'}
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Try widening the date, price, or location range.
+              </p>
+              <button type="button" onClick={handleFilterReset} className="mt-5 cursor-pointer rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent">
+                Clear all filters
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="mt-6 flex items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground" aria-live="polite">
+                  {totalEvents} {totalEvents === 1 ? 'event' : 'events'}
+                </p>
+                <label className="flex items-center gap-2 text-sm text-muted-foreground" htmlFor="event-sort">
+                  Sort
+                  <select id="event-sort" value={sortBy} onChange={(e) => handleSortChange(e.target.value as SortOption)} className="cursor-pointer rounded-full border border-border bg-muted px-3 py-2 text-foreground">
+                    <option value="date-asc">Soonest</option>
+                    <option value="date-desc">Latest</option>
+                    <option value="price-asc">Lowest price</option>
+                    <option value="price-desc">Highest price</option>
+                    <option value="name">Name A-Z</option>
+                  </select>
+                </label>
+              </div>
+              <div ref={gridRef} className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {events.map((event) => (
+                  <EventCard key={event.id} event={event} onBook={handleBookRequest} />
+                ))}
+              </div>
+
+            </>
+          )}
           {totalPages > 1 && (
-            <nav aria-label="Events pagination" className="mt-8 flex items-center justify-center gap-2">
+            <nav aria-label="Search results pagination" className="mt-8 flex items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => goToPage(page - 1)}

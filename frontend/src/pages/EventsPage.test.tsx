@@ -48,4 +48,61 @@ describe('EventsPage filters', () => {
       });
     });
   });
+
+  it('shows TMDB upcoming releases in the movie category and searches them by title and region', async () => {
+      const movie = {
+        id: 1003596,
+        title: 'Avengers: Doomsday',
+        originalTitle: 'Avengers: Doomsday',
+        originalLanguage: 'en',
+        overview: 'An upcoming movie.',
+        posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
+        backdropUrl: null,
+        releaseDate: '2026-12-17',
+        rating: 7.8,
+        voteCount: 20,
+        tmdbUrl: 'https://www.themoviedb.org/movie/1003596',
+        releaseRegions: ['IN'],
+      };
+      vi.mocked(api.get).mockResolvedValue({
+        data: {
+          items: [],
+          total: 0,
+          page: 1,
+          pageSize: 12,
+          totalPages: 1,
+          movies: [movie],
+          totalResults: 1,
+          region: 'IN',
+        },
+      } as never);
+      vi.mocked(api.get).mockResolvedValueOnce({
+        data: [{ code: 'IN', name: 'India', nativeName: 'India' }],
+      } as never);
+
+      render(
+        <MemoryRouter initialEntries={['/events?category=movie']}>
+          <EventsPage />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByText('Avengers: Doomsday')).toBeInTheDocument();
+      expect(screen.getByText('No local showtimes match these filters')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Book' })).not.toBeInTheDocument();
+
+      vi.mocked(api.get).mockClear();
+      await userEvent.selectOptions(screen.getByLabelText('Release region'), 'IN');
+      await userEvent.type(screen.getByLabelText('Event name'), 'Avengers: Doomsday');
+      await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+      await waitFor(() => {
+        expect(api.get).toHaveBeenCalledWith('/public/movies/upcoming', {
+          params: {
+            page: 1,
+            region: 'IN',
+            query: 'Avengers: Doomsday',
+          },
+      });
+    });
+  });
 });
