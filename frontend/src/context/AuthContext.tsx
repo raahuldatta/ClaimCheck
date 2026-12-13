@@ -7,7 +7,7 @@ interface AuthContextValue {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, role?: 'USER' | 'ADMIN') => Promise<void>;
+  register: (email: string, password: string) => Promise<void>;
   logout: () => void;
   markEmailVerified: () => void;
 }
@@ -56,8 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     persist(data.user, data.token);
   }
 
-  async function register(email: string, password: string, role?: 'USER' | 'ADMIN') {
-    const { data } = await api.post('/auth/register', { email, password, role });
+  async function register(email: string, password: string) {
+    const { data } = await api.post('/auth/register', { email, password });
     persist(data.user, data.token);
   }
 

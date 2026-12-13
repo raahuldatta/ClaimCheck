@@ -28,7 +28,7 @@ describe('POST /api/auth/register', () => {
     expect(res.body.token).toEqual(expect.any(String));
   });
 
-  it('allows registering an admin user via the role field', async () => {
+  it('ignores a requested admin role and prevents that account from using admin endpoints', async () => {
     const res = await request(app).post('/api/auth/register').send({
       email: 'admin@example.com',
       password: 'password123',
@@ -36,7 +36,14 @@ describe('POST /api/auth/register', () => {
     });
 
     expect(res.status).toBe(201);
-    expect(res.body.user.role).toBe('ADMIN');
+    expect(res.body.user.role).toBe('USER');
+
+    const adminAction = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${res.body.token}`)
+      .send({});
+
+    expect(adminAction.status).toBe(403);
   });
 
   it('rejects registration with a missing email', async () => {

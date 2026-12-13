@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { app } from '../../src/app';
 import { resetDb } from '../helpers/resetDb';
 import { prisma } from '../../src/lib/prisma';
@@ -97,6 +97,27 @@ describe('POST /api/events', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/event code/i);
+  });
+
+  it('returns a clear conflict if a duplicate event code is detected by the database during a race', async () => {
+    const { token } = await createUserAndToken(Role.ADMIN, 'admin');
+    const uniqueError = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    const createSpy = jest.spyOn(prisma.event, 'create').mockRejectedValue(uniqueError);
+
+    try {
+      const res = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${token}`)
+        .send(validEvent);
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatch(/event code/i);
+    } finally {
+      createSpy.mockRestore();
+    }
   });
 
   it('rejects missing required fields with 400', async () => {

@@ -7,6 +7,14 @@ import { generateSeatLayout } from '../lib/seatLayout';
 import { searchMovie, TmdbNotConfiguredError } from '../lib/tmdbClient';
 
 const PRISMA_FOREIGN_KEY_CONSTRAINT = 'P2003';
+const PRISMA_UNIQUE_CONSTRAINT = 'P2002';
+
+function throwDuplicateEventCodeError(err: unknown, eventCode: string): never {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === PRISMA_UNIQUE_CONSTRAINT) {
+    throw new ConflictError(`An event with event code "${eventCode}" already exists`);
+  }
+  throw err;
+}
 
 export interface CreateEventInput {
   eventCode: unknown;
@@ -125,36 +133,41 @@ export async function createEvent(input: CreateEventInput): Promise<Event> {
     }
   }
 
-  const event = await prisma.event.create({
-    data: {
-      eventCode,
-      name,
-      venue,
-      city: city ?? null,
-      description: description ?? null,
-      category,
-      dateTime,
-      price,
-      seatsAvailable,
-      posterUrl,
-      tmdbBackdropUrl,
-      overview,
-      tmdbRating,
-      tmdbVoteCount,
-      tmdbPopularity,
-      tmdbGenres,
-      runtimeMinutes,
-      releaseDate,
-      tagline,
-      tmdbCastJson,
-      tmdbDirectorName,
-      tmdbDirectorPhotoUrl,
-      tmdbOriginalTitle,
-      tmdbOriginalLanguage,
-      tmdbStatus,
-      tmdbImdbId,
-    },
-  });
+  let event: Event;
+  try {
+    event = await prisma.event.create({
+      data: {
+        eventCode,
+        name,
+        venue,
+        city: city ?? null,
+        description: description ?? null,
+        category,
+        dateTime,
+        price,
+        seatsAvailable,
+        posterUrl,
+        tmdbBackdropUrl,
+        overview,
+        tmdbRating,
+        tmdbVoteCount,
+        tmdbPopularity,
+        tmdbGenres,
+        runtimeMinutes,
+        releaseDate,
+        tagline,
+        tmdbCastJson,
+        tmdbDirectorName,
+        tmdbDirectorPhotoUrl,
+        tmdbOriginalTitle,
+        tmdbOriginalLanguage,
+        tmdbStatus,
+        tmdbImdbId,
+      },
+    });
+  } catch (err) {
+    throwDuplicateEventCodeError(err, eventCode);
+  }
 
   // Movie and sports events get a 3D-seat-map-ready seat layout generated
   // up front, sized to seatsAvailable - every other category has no Seat
@@ -282,7 +295,14 @@ export async function updateEvent(id: string, input: UpdateEventInput): Promise<
     }
   }
 
-  return prisma.event.update({ where: { id }, data });
+  try {
+    return await prisma.event.update({ where: { id }, data });
+  } catch (err) {
+    if (typeof data.eventCode === 'string') {
+      throwDuplicateEventCodeError(err, data.eventCode);
+    }
+    throw err;
+  }
 }
 
 export async function deleteEvent(id: string): Promise<void> {

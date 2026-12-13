@@ -9,7 +9,7 @@ import { getErrorMessage } from '../lib/api';
 const HIGHLIGHTS = [
   { icon: Search, text: 'Browse by name, venue, category, date, or price.' },
   { icon: Zap, text: 'Book in a few taps - seats update the moment you confirm.' },
-  { icon: Settings2, text: 'Register as an organizer to run your own events - no approval step.' },
+  { icon: Settings2, text: 'Event organizers are granted access by the ClaimCheck team.' },
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,7 +32,6 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<'USER' | 'ADMIN'>('USER');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -73,7 +72,7 @@ export function RegisterPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await register(email, password, role);
+      await register(email, password);
       navigate('/events');
     } catch (err) {
       setError(getErrorMessage(err));
@@ -96,7 +95,7 @@ export function RegisterPage() {
           Get your seat before they're gone.
         </h1>
         <p className="auth-in mx-auto mt-4 max-w-md text-base text-muted-foreground lg:mx-0">
-          Create a free account to browse events, book tickets, or list and manage your own as an organizer.
+          Create a free account to browse events and book tickets.
         </p>
 
         <ul className="mt-8 flex flex-col gap-4">
@@ -199,37 +198,6 @@ export function RegisterPage() {
               </p>
             )}
           </div>
-
-          <fieldset>
-            <legend className="mb-2 block text-sm font-medium text-foreground">Account type</legend>
-            <div className="grid grid-cols-2 gap-3">
-              {(['USER', 'ADMIN'] as const).map((r) => (
-                <label
-                  key={r}
-                  className={`flex cursor-pointer flex-col gap-0.5 rounded-xl border px-4 py-3 text-sm transition-colors ${
-                    role === r
-                      ? 'border-foreground/25 bg-muted text-foreground'
-                      : 'border-border text-muted-foreground hover:bg-muted/60'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 font-semibold">
-                    <input
-                      type="radio"
-                      name="role"
-                      className="accent-primary"
-                      checked={role === r}
-                      onChange={() => setRole(r)}
-                    />
-                    {r === 'USER' ? 'Attendee' : 'Organizer'}
-                  </span>
-                  <span className="pl-6 text-sm">{r === 'USER' ? 'Book tickets' : 'Manage events'}</span>
-                </label>
-              ))}
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Demo convenience: organizer accounts can create and manage events. No approval step in this build.
-            </p>
-          </fieldset>
 
           {error && (
             <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">

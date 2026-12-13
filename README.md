@@ -513,7 +513,7 @@ Local dev is unaffected by any of this — `DATABASE_URL="file:./dev.db"` with n
 
 ## <img src="https://img.shields.io/badge/-Design%20Decisions-8B5CF6?style=flat-square"/>
 
-- **Self-service admin registration.** `POST /api/auth/register` accepts an optional `role: "ADMIN"` field with no approval step. Adding a real admin-provisioning flow (invite codes, a bootstrap env secret, manual promotion) would be scope beyond this kata. Called out here, in the registration tests, and in the frontend's own copy, because it's a real security tradeoff in a production system — anyone can mint an admin token for themselves. **Don't ship this as-is.**
+- **Admin provisioning.** Public registration always creates attendee (`USER`) accounts, regardless of any `role` value in the request. Admin access must be granted through a trusted, out-of-band database administration process; there is no public self-service admin promotion endpoint.
 - **Business rules enforced in the database, not just in application code**: unique event codes, whole-number ticket counts ≥ 1 that can't exceed `seatsAvailable`, no booking/cancelling of events that have already started, one cancellation per booking, seat counts restored on cancellation — all via Prisma transactions with atomic conditional `updateMany` calls so concurrent requests for the last seat can't both succeed.
 - **Error shape**: every failure responds `{ "error": "<message>" }` with an appropriate status code (400/401/403/404/409), via one central Express error-handling middleware — route code just throws.
 - **Payments never touch card data.** Stripe's hosted Checkout page collects it; ClaimCheck only ever sees a session id and a payment status.

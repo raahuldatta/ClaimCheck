@@ -46,10 +46,8 @@ async function sendPasswordResetEmailSafely(email: string, rawToken: string): Pr
   }
 }
 
-export async function register(email: string, password: string, role?: string): Promise<AuthResult> {
+export async function register(email: string, password: string): Promise<AuthResult> {
   assertValidCredentials(email, password);
-
-  const requestedRole = role === 'ADMIN' ? Role.ADMIN : Role.USER;
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -62,7 +60,7 @@ export async function register(email: string, password: string, role?: string): 
     data: {
       email,
       passwordHash,
-      role: requestedRole,
+      role: Role.USER,
       emailVerificationTokenHash: hashToken(verificationToken),
     },
   });

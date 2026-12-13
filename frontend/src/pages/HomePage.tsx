@@ -68,7 +68,7 @@ const STEPS = [
     number: '01',
     icon: UserPlus,
     title: 'Register',
-    description: 'Create a free account as an attendee, or as an organizer if you\'re running the event yourself.',
+    description: 'Create a free attendee account to browse events and book tickets.',
   },
   {
     number: '02',
@@ -86,7 +86,7 @@ const STEPS = [
 
 const TRUST_POINTS = [
   { icon: Undo2, text: 'Cancel before an event starts and get your seats back - no questions asked.' },
-  { icon: Settings2, text: 'Organizer accounts create events and manage seats with no separate approval step.' },
+  { icon: Settings2, text: 'Event management access is granted to approved organizers.' },
 ];
 
 const FAQS = [
@@ -108,7 +108,7 @@ const FAQS = [
   },
   {
     question: 'Can I run my own events?',
-    answer: 'Choose "Organizer" when you register to create events, update their details, and add seats - there\'s no separate approval step or waiting period.',
+    answer: 'Contact the ClaimCheck team to request organizer access. Public registration is for attendee accounts.',
   },
   {
     question: 'What kinds of events are on ClaimCheck?',
