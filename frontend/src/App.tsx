@@ -12,6 +12,7 @@ import { EventsPage } from './pages/EventsPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
 import { AdminEventsPage } from './pages/AdminEventsPage';
 import { AskAiPage } from './pages/AskAiPage';
+import { MoviesPage } from './pages/MoviesPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { CheckoutSuccessPage } from './pages/CheckoutSuccessPage';
 import { CheckoutCancelPage } from './pages/CheckoutCancelPage';
@@ -39,6 +40,7 @@ function AnimatedRoutes() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/movies" element={<MoviesPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/events" element={<EventsPage />} />

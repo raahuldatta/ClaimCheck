@@ -98,6 +98,35 @@ export interface EventSearchParams {
   maxPrice?: string;
 }
 
+export interface TmdbMovieRegion {
+  code: string;
+  name: string;
+  nativeName: string;
+}
+
+export interface TmdbUpcomingMovie {
+  id: number;
+  title: string;
+  originalTitle: string;
+  originalLanguage: string;
+  overview: string;
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  releaseDate: string | null;
+  rating: number;
+  voteCount: number;
+  tmdbUrl: string;
+  releaseRegions: string[];
+}
+
+export interface TmdbUpcomingMoviesPage {
+  page: number;
+  totalPages: number;
+  totalResults: number;
+  region: string | null;
+  movies: TmdbUpcomingMovie[];
+}
+
 export interface AskAiResponse {
   reply: string;
   filters: EventSearchParams;

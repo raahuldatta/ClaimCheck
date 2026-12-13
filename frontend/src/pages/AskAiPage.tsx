@@ -11,10 +11,16 @@ import { Seat3DPicker } from '../components/Seat3DPicker';
 import { hasSeatMap } from '../lib/eventHelpers';
 
 const SUGGESTIONS = [
-  'Any concerts in Mumbai next month?',
-  'Cheap sports events under ₹1000',
-  'Comedy shows at The Arena this weekend',
-  'Find conference submission deadlines in Seattle',
+  'Which concerts are happening in Mumbai this weekend?',
+  'Show me affordable sports events under ₹1000',
+  'What comedy shows are available near me tonight?',
+  'Find tech conferences and registration deadlines in Seattle',
+  'Family-friendly events near me this Sunday',
+  'Best food and music festivals happening soon',
+  'Theater performances with tickets under ₹2000',
+  'Upcoming cricket matches and ticket prices',
+  'Live music events in Bangalore this Friday',
+  'Workshops for learning new skills nearby',
 ];
 
 interface Exchange {

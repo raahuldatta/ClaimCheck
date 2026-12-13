@@ -6,6 +6,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import {
   CalendarDays,
+  Film,
   LogOut,
   Menu,
   ShieldCheck,
@@ -138,6 +139,7 @@ export function Navbar() {
                   collapse="never"
                   items={[
                     { label: 'Events', href: '/events', icon: <CalendarDays /> },
+                    { label: 'Movies', href: '/movies', icon: <Film /> },
                     { label: 'My Bookings', href: '/my-bookings', icon: <TicketCheck /> },
                     { label: 'Ask AI', href: '/ask-ai', icon: <Sparkles /> },
                     ...(user.role === 'ADMIN'
@@ -168,6 +170,12 @@ export function Navbar() {
           ) : (
             <>
               <NavLink
+                to="/movies"
+                className="rounded-full px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Movies
+              </NavLink>
+              <NavLink
                 to="/login"
                 className="rounded-full px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -192,6 +200,7 @@ export function Navbar() {
         >
           <div className="grid gap-1">
             <NavTab mobile to="/events" icon={<CalendarDays className="h-4 w-4" />} onNavigate={() => setMenuOpen(false)}>Events</NavTab>
+            <NavTab mobile to="/movies" icon={<Film className="h-4 w-4" />} onNavigate={() => setMenuOpen(false)}>Movies</NavTab>
             <NavTab mobile to="/my-bookings" icon={<TicketCheck className="h-4 w-4" />} onNavigate={() => setMenuOpen(false)}>My Bookings</NavTab>
             <NavTab mobile to="/ask-ai" icon={<Sparkles className="h-4 w-4" />} onNavigate={() => setMenuOpen(false)}>Ask AI</NavTab>
             {user.role === 'ADMIN' && (

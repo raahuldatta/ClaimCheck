@@ -3,6 +3,7 @@ import cors from 'cors';
 import { authRoutes } from './routes/authRoutes';
 import { eventRoutes } from './routes/eventRoutes';
 import { publicEventRoutes } from './routes/publicEventRoutes';
+import { publicMovieRoutes } from './routes/publicMovieRoutes';
 import { bookingRoutes } from './routes/bookingRoutes';
 import { aiRoutes } from './routes/aiRoutes';
 import { paymentRoutes } from './routes/paymentRoutes';
@@ -22,6 +23,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/public/events', publicEventRoutes);
+app.use('/api/public/movies', publicMovieRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/ai', aiRoutes);

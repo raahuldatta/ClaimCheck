@@ -41,13 +41,15 @@ describe('AskAiPage', () => {
 
   it('shows starter suggestions before anything is asked', () => {
     renderAskAiPage();
-    expect(screen.getByText(/any concerts in mumbai next month/i)).toBeInTheDocument();
+    expect(screen.getByText(/concerts.*mumbai.*this weekend/i)).toBeInTheDocument();
   });
 
   it('fills the input when a suggestion is clicked', async () => {
     renderAskAiPage();
-    await userEvent.click(screen.getByText(/any concerts in mumbai next month/i));
-    expect(screen.getByPlaceholderText(/search events by artist/i)).toHaveValue('Any concerts in Mumbai next month?');
+    await userEvent.click(screen.getByText(/concerts.*mumbai.*this weekend/i));
+    expect(screen.getByPlaceholderText(/search events by artist/i)).toHaveValue(
+      'Which concerts are happening in Mumbai this weekend?',
+    );
   });
 
   it('asks the backend and renders the reply and matching events', async () => {
