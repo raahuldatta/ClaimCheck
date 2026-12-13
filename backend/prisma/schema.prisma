@@ -17,6 +17,11 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum SeatStatus {
+  AVAILABLE
+  BOOKED
+}
+
 model User {
   id           String    @id @default(uuid())
   email        String    @unique
@@ -36,6 +41,36 @@ model Event {
   // it or break the many existing test fixtures that create events
   // without a city.
   city           String?
+  // Optional: lets a movie showing be placed on a map and matched against
+  // a user's location for "theatres near me". Nullable for the same
+  // reason as city - most non-movie events never need this.
+  latitude       Float?
+  longitude      Float?
+  // Real movie metadata from TMDB (The Movie Database), fetched by exact
+  // title match when a movie event is created. Nullable - only ever set
+  // for category "movie", and left null if TMDB has no matching title or
+  // the lookup fails, rather than blocking event creation on it.
+  posterUrl      String?
+  tmdbBackdropUrl String?
+  overview       String?
+  tmdbRating     Float?
+  tmdbVoteCount  Int?
+  tmdbPopularity Float?
+  tmdbGenres     String?
+  runtimeMinutes Int?
+  releaseDate    String?
+  tagline        String?
+  tmdbCastJson   String?
+  tmdbDirectorName String?
+  tmdbDirectorPhotoUrl String?
+  tmdbOriginalTitle String?
+  tmdbOriginalLanguage String?
+  tmdbStatus     String?
+  tmdbImdbId     String?
+  // Short, organizer-written blurb for any non-movie category (movies use
+  // the TMDB overview instead). Nullable - most existing/test events never
+  // set it.
+  description    String?
   category       String
   dateTime       DateTime
   price          Float
@@ -43,6 +78,7 @@ model Event {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   bookings       Booking[]
+  seats          Seat[]
 }
 
 model Booking {
@@ -51,8 +87,34 @@ model Booking {
   eventId    String
   tickets    Int
   totalPrice Float
+  paymentMethod String?
+  paymentReference String?
   bookedAt   DateTime      @default(now())
   status     BookingStatus @default(CONFIRMED)
   user       User          @relation(fields: [userId], references: [id])
   event      Event         @relation(fields: [eventId], references: [id])
+  seats      Seat[]
+}
+
+// Only generated for movie and sports events (the two categories with a 3D
+// seat map) - every other category keeps the plain ticket-count flow with
+// no Seat rows at all. section is null for a cinema layout (row+number is
+// enough) and set for a stadium layout (section+row+number). Position in
+// 3D space is computed on the frontend from section/row/number, not stored
+// here - keeps this table a pure availability/pricing model, not coupled
+// to one renderer's coordinate system.
+model Seat {
+  id        String     @id @default(uuid())
+  eventId   String
+  section   String?
+  row       String
+  number    Int
+  tier      String
+  price     Float
+  status    SeatStatus @default(AVAILABLE)
+  bookingId String?
+  event     Event      @relation(fields: [eventId], references: [id])
+  booking   Booking?   @relation(fields: [bookingId], references: [id])
+
+  @@unique([eventId, section, row, number])
 }

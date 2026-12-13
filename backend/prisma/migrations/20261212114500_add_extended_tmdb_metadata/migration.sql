@@ -1,0 +1,10 @@
+ALTER TABLE "Event" ADD COLUMN "tmdbBackdropUrl" TEXT;
+ALTER TABLE "Event" ADD COLUMN "tmdbVoteCount" INTEGER;
+ALTER TABLE "Event" ADD COLUMN "tmdbPopularity" REAL;
+ALTER TABLE "Event" ADD COLUMN "tmdbCastJson" TEXT;
+ALTER TABLE "Event" ADD COLUMN "tmdbDirectorName" TEXT;
+ALTER TABLE "Event" ADD COLUMN "tmdbDirectorPhotoUrl" TEXT;
+ALTER TABLE "Event" ADD COLUMN "tmdbOriginalTitle" TEXT;
+ALTER TABLE "Event" ADD COLUMN "tmdbOriginalLanguage" TEXT;
+ALTER TABLE "Event" ADD COLUMN "tmdbStatus" TEXT;
+ALTER TABLE "Event" ADD COLUMN "tmdbImdbId" TEXT;
