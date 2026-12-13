@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HomePage } from './HomePage';
 import { AuthProvider } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -42,6 +42,17 @@ describe('HomePage', () => {
     localStorage.clear();
     vi.mocked(api.get).mockReset();
     vi.mocked(api.get).mockResolvedValue({ data: [featuredEvent] });
+    // The hero headline is time-of-day based (HeroSection -> lib/timeGreeting) -
+    // pin the clock to a fixed "night" hour so this suite's assertions on its
+    // text don't depend on what time the test happens to run.
+    // Only fake Date - faking setTimeout/setInterval too would freeze the
+    // real timers RTL's findBy*/waitFor polling relies on and hang the test.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-01T22:00:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('leads with search, shows a live featured event, and offers to register when logged out', async () => {

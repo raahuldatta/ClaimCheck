@@ -4,7 +4,23 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ClaimCheck — Event Ticket Booking</title>
+    <title>ClaimCheck</title>
+    <script>
+      // Applies a stored theme choice before first paint, so a returning
+      // user whose choice differs from their OS preference never sees a
+      // flash of the wrong theme. Mirrors lib/theme.ts's storage key/values.
+      (function () {
+        try {
+          var theme = localStorage.getItem('theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', theme);
+          }
+        } catch (e) {
+          // Storage can throw in private/locked-down browsing - fall back
+          // to the OS preference via the CSS media query, same as always.
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

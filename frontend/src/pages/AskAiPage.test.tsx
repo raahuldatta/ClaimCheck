@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { AskAiPage } from './AskAiPage';
 import { api } from '../lib/api';
@@ -26,17 +27,25 @@ const event = {
 };
 
 describe('AskAiPage', () => {
+  function renderAskAiPage() {
+    return render(
+      <MemoryRouter>
+        <AskAiPage />
+      </MemoryRouter>,
+    );
+  }
+
   beforeEach(() => {
     vi.mocked(api.post).mockReset();
   });
 
   it('shows starter suggestions before anything is asked', () => {
-    render(<AskAiPage />);
+    renderAskAiPage();
     expect(screen.getByText(/any concerts in mumbai next month/i)).toBeInTheDocument();
   });
 
   it('fills the input when a suggestion is clicked', async () => {
-    render(<AskAiPage />);
+    renderAskAiPage();
     await userEvent.click(screen.getByText(/any concerts in mumbai next month/i));
     expect(screen.getByPlaceholderText(/ask about events/i)).toHaveValue('Any concerts in Mumbai next month?');
   });
@@ -45,10 +54,10 @@ describe('AskAiPage', () => {
     vi.mocked(api.post).mockResolvedValue({
       data: { reply: 'Found 1 concert in Mumbai: Harbor Lights.', filters: { city: 'Mumbai' }, events: [event] },
     });
-    render(<AskAiPage />);
+    renderAskAiPage();
 
     await userEvent.type(screen.getByPlaceholderText(/ask about events/i), 'concerts in Mumbai');
-    await userEvent.click(screen.getByRole('button', { name: /^ask$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /send message/i }));
 
     expect(api.post).toHaveBeenCalledWith('/ai/ask', { message: 'concerts in Mumbai' });
     expect(await screen.findByText(/found 1 concert in mumbai/i)).toBeInTheDocument();
@@ -62,10 +71,10 @@ describe('AskAiPage', () => {
         status: 503,
       } as never),
     );
-    render(<AskAiPage />);
+    renderAskAiPage();
 
     await userEvent.type(screen.getByPlaceholderText(/ask about events/i), 'anything on?');
-    await userEvent.click(screen.getByRole('button', { name: /^ask$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /send message/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/not configured/i);
   });

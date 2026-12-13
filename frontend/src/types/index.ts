@@ -7,16 +7,64 @@ export interface User {
   role: Role;
 }
 
+export interface TmdbCastMember {
+  name: string;
+  character: string | null;
+  profileUrl: string | null;
+}
+
 export interface Event {
   id: string;
   eventCode: string;
   name: string;
   venue: string;
   city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  // Real TMDB (The Movie Database) metadata - only ever set for category
+  // "movie", and null when TMDB has no match or isn't configured.
+  posterUrl: string | null;
+  tmdbBackdropUrl?: string | null;
+  overview: string | null;
+  tmdbRating: number | null;
+  tmdbVoteCount?: number | null;
+  tmdbPopularity?: number | null;
+  tmdbGenres: string | null;
+  runtimeMinutes: number | null;
+  releaseDate: string | null;
+  tagline: string | null;
+  tmdbCastJson?: string | null;
+  tmdbDirectorName?: string | null;
+  tmdbDirectorPhotoUrl?: string | null;
+  tmdbOriginalTitle?: string | null;
+  tmdbOriginalLanguage?: string | null;
+  tmdbStatus?: string | null;
+  tmdbImdbId?: string | null;
+  // Short, organizer-written blurb for any non-movie category.
+  description: string | null;
   category: string;
   dateTime: string;
   price: number;
   seatsAvailable: number;
+}
+
+export interface NearbyShowing extends Event {
+  distanceKm: number;
+}
+
+export type SeatTier = 'standard' | 'premium';
+export type SeatStatus = 'AVAILABLE' | 'BOOKED';
+
+export interface Seat {
+  id: string;
+  eventId: string;
+  section: string | null;
+  row: string;
+  number: number;
+  tier: SeatTier;
+  price: number;
+  status: SeatStatus;
+  bookingId: string | null;
 }
 
 export interface Booking {

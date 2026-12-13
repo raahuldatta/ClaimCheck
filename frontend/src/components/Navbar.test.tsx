@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { Navbar } from './Navbar';
@@ -47,5 +47,22 @@ describe('Navbar', () => {
     renderNavbar();
 
     expect(await screen.findByRole('link', { name: /^admin$/i })).toBeInTheDocument();
+  });
+
+  it('opens and closes the responsive navigation menu', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ user: { id: '1', email: 'a@b.com', role: 'USER' }, token: 't' }),
+    );
+    renderNavbar();
+
+    const menuButton = screen.getByRole('button', { name: /open navigation menu/i });
+    fireEvent.click(menuButton);
+
+    expect(screen.getByRole('button', { name: /close navigation menu/i })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('link', { name: /my bookings/i }).length).toBeGreaterThan(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /close navigation menu/i }));
+    expect(screen.getByRole('button', { name: /open navigation menu/i })).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -3,16 +3,32 @@ Photo credits — voluntary courtesy, NOT a license requirement. All images
 are CC0 / Public Domain / attribution-free; see
 src/assets/event-posters/CREDITS.html.txt for the full per-photo list.
 */
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Music, Users, Trophy, Drama, Clapperboard, ChevronDown, Undo2, Settings2, Sparkles } from 'lucide-react';
+import {
+  Music,
+  Users,
+  Trophy,
+  Drama,
+  Clapperboard,
+  ChevronDown,
+  Undo2,
+  Settings2,
+  UserPlus,
+  Search,
+  CalendarCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api, getErrorMessage } from '../lib/api';
-import { formatCurrency, formatDate } from '../lib/eventHelpers';
+import { formatCurrency, formatDate, hasSeatMap } from '../lib/eventHelpers';
 import { BookingModal } from '../components/BookingModal';
+import { Seat3DPicker } from '../components/Seat3DPicker';
+import { HeroSection } from '../components/HeroSection';
+import { EventDetailModal } from '../components/EventDetailModal';
+import { Flowchart3D } from '../components/Flowchart3D';
 import type { Event } from '../types';
 import concertPhoto from '../assets/event-posters/concert.jpg';
 import conferencePhoto from '../assets/event-posters/conference.jpg';
@@ -38,19 +54,31 @@ const CATEGORIES = [
 
 const CATEGORY_PHOTOS: Record<string, string> = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.photo]));
 
+function parseTmdbCast(raw: string | null | undefined) {
+  if (!raw) return [];
+  try {
+    return (JSON.parse(raw) as { name: string; character: string | null; profileUrl: string | null }[]).slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
 const STEPS = [
   {
     number: '01',
+    icon: UserPlus,
     title: 'Register',
     description: 'Create a free account as an attendee, or as an organizer if you\'re running the event yourself.',
   },
   {
     number: '02',
+    icon: Search,
     title: 'Browse and book',
     description: 'Search by name, venue, category, date, or price, then choose how many tickets you need.',
   },
   {
     number: '03',
+    icon: CalendarCheck,
     title: 'Manage anytime',
     description: 'Cancel before an event starts and get your seats back, or edit the event if you\'re the organizer.',
   },
@@ -92,11 +120,11 @@ function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <div className="mt-8 flex flex-col gap-3">
+    <div className="relative z-10 mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
       {FAQS.map((faq, index) => {
         const isOpen = openIndex === index;
         return (
-          <div key={faq.question} className="reveal-item surface overflow-hidden rounded-2xl">
+          <div key={faq.question} className="flow-node reveal-item surface overflow-hidden rounded-2xl">
             <button
               type="button"
               onClick={() => setOpenIndex(isOpen ? null : index)}
@@ -121,10 +149,11 @@ export function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const pageRef = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState('');
   const [featured, setFeatured] = useState<Event[]>([]);
   const [featuredError, setFeaturedError] = useState<string | null>(null);
   const [bookingEvent, setBookingEvent] = useState<Event | null>(null);
+  const [seatPickerEvent, setSeatPickerEvent] = useState<Event | null>(null);
+  const [detailEvent, setDetailEvent] = useState<Event | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,96 +205,34 @@ export function HomePage() {
     { scope: pageRef, dependencies: [featured] },
   );
 
-  function handleSearch(e: FormEvent) {
-    e.preventDefault();
-    const trimmed = query.trim();
-    navigate(trimmed ? `/events?name=${encodeURIComponent(trimmed)}` : '/events');
-  }
-
   function handleBook(event: Event) {
-    if (user) {
-      setBookingEvent(event);
-    } else {
+    if (!user) {
       navigate('/register');
+      return;
     }
+    if (hasSeatMap(event.category)) setSeatPickerEvent(event);
+    else setBookingEvent(event);
   }
 
-  async function handleConfirmBooking(tickets: number) {
+  function handleCheckoutBooking(tickets: number) {
     if (!bookingEvent) return;
-    await api.post(`/events/${bookingEvent.id}/book`, { tickets });
+    const event = bookingEvent;
     setBookingEvent(null);
-    setFeatured((prev) =>
-      prev.map((e) => (e.id === bookingEvent.id ? { ...e, seatsAvailable: e.seatsAvailable - tickets } : e)),
-    );
+    navigate('/checkout', { state: { event, tickets, totalPrice: event.price * tickets } });
+  }
+
+  function handleCheckoutSeatBooking(seatIds: string[], totalPrice: number) {
+    if (!seatPickerEvent) return;
+    const event = seatPickerEvent;
+    setSeatPickerEvent(null);
+    navigate('/checkout', { state: { event, seatIds, totalPrice } });
   }
 
   const heroEvent = featured[0];
 
   return (
     <div ref={pageRef} className="relative">
-      {/* Hero: search-first, the way a real ticketing marketplace leads -
-          not a feature pitch. Category chips double as both navigation
-          and a concrete demonstration of what's on the platform. */}
-      <section className="relative py-16 sm:py-20">
-        <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
-          <h1 className="hero-in font-display text-4xl font-semibold leading-[1.05] text-foreground sm:text-6xl">
-            Find your next night out.
-          </h1>
-          <p className="hero-in mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
-            Concerts, conferences, sports, theatre, and movies - search what's on, then book your seats in a few taps.
-          </p>
-
-          <form
-            onSubmit={handleSearch}
-            className="hero-in surface-strong mx-auto mt-8 flex max-w-xl items-center gap-2 rounded-full p-2"
-          >
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by event name…"
-              aria-label="Search events by name"
-              className="w-full bg-transparent px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="shrink-0 cursor-pointer rounded-full bg-accent px-5 py-2.5 font-semibold text-on-accent transition-opacity hover:opacity-90"
-            >
-              Search
-            </button>
-          </form>
-
-          <div className="hero-in mt-6 flex flex-wrap items-center justify-center gap-2">
-            {CATEGORIES.map((cat) => (
-              <Link
-                key={cat.value}
-                to={`/events?category=${cat.value}`}
-                className="surface flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                <cat.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                {cat.label}
-              </Link>
-            ))}
-          </div>
-
-          <Link
-            to="/ask-ai"
-            className="hero-in mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-secondary transition-opacity hover:opacity-80"
-          >
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            Or just ask in plain language
-          </Link>
-
-          {!user && (
-            <p className="hero-in mt-6 text-sm text-muted-foreground">
-              New here?{' '}
-              <Link to="/register" className="font-medium text-accent-ink transition-opacity hover:opacity-80">
-                Create a free account
-              </Link>
-            </p>
-          )}
-        </div>
-      </section>
+      <HeroSection categories={CATEGORIES} isSignedIn={Boolean(user)} upcomingCount={featured.length} />
 
       {/* Featured events: real, live upcoming events from the public
           endpoint, each as a District-style poster card - a real
@@ -284,16 +251,61 @@ export function HomePage() {
             </p>
           ) : (
             <div className="reveal-item scroll-rail mt-6">
-              {featured.map((event, index) => (
+              {featured.map((event) => {
+                const cast = event.category === 'movie' ? parseTmdbCast(event.tmdbCastJson) : [];
+                return (
                 <article
                   key={event.id}
-                  className="poster-card flex h-80 w-72 shrink-0 flex-col justify-end overflow-hidden rounded-2xl p-5 sm:w-80"
-                  style={{ backgroundImage: `url(${CATEGORY_PHOTOS[event.category] ?? concertPhoto})` }}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDetailEvent(event)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setDetailEvent(event);
+                    }
+                  }}
+                  className="poster-card flex h-[26rem] w-[min(20rem,calc(100vw-3rem))] shrink-0 cursor-pointer flex-col justify-end overflow-hidden rounded-2xl p-6 shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl sm:w-[22rem]"
+                  style={{ backgroundImage: `url(${event.posterUrl ?? CATEGORY_PHOTOS[event.category] ?? concertPhoto})` }}
                 >
-                  {index === 0 && <div className="absolute top-0 right-0 left-0 z-10 ticket-perforation" aria-hidden="true" />}
-                  <span className="w-fit rounded-full bg-background/80 px-2.5 py-1 text-xs font-medium tracking-wide text-foreground uppercase">
-                    {event.category}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="w-fit rounded-full bg-background/80 px-2.5 py-1 text-xs font-medium tracking-wide text-foreground uppercase">
+                      {event.category}
+                    </span>
+                    {typeof event.tmdbRating === 'number' && (
+                      <span className="flex items-center gap-1 rounded-full bg-background/80 px-2.5 py-1 text-xs font-medium text-foreground">
+                        ★ {event.tmdbRating.toFixed(1)}
+                      </span>
+                    )}
+                    {typeof event.tmdbVoteCount === 'number' && (
+                      <span className="rounded-full bg-background/80 px-2.5 py-1 text-xs font-medium text-foreground">
+                        {event.tmdbVoteCount.toLocaleString()} ratings
+                      </span>
+                    )}
+                  </div>
+                  {cast.length > 0 && (
+                    <div className="mt-2 flex -space-x-2">
+                      {cast.map((member) =>
+                        member.profileUrl ? (
+                          <img
+                            key={member.name}
+                            src={member.profileUrl}
+                            alt={member.name}
+                            title={member.name}
+                            className="h-7 w-7 rounded-full border-2 border-[#0c1228] object-cover"
+                          />
+                        ) : (
+                          <span
+                            key={member.name}
+                            title={member.name}
+                            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0c1228] bg-muted text-[9px] font-semibold text-foreground"
+                          >
+                            {member.name.charAt(0)}
+                          </span>
+                        ),
+                      )}
+                    </div>
+                  )}
                   <h3 className="mt-3 font-display text-xl font-semibold text-[#fffaf5]">{event.name}</h3>
                   <p className="mt-1 text-sm text-[#fffaf5]/80">
                     {event.city ? `${event.venue} · ${event.city}` : event.venue}
@@ -311,14 +323,18 @@ export function HomePage() {
                     <button
                       type="button"
                       disabled={event.seatsAvailable <= 0}
-                      onClick={() => handleBook(event)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleBook(event);
+                      }}
                       className="cursor-pointer rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
                     >
                       {event.seatsAvailable <= 0 ? 'Sold out' : 'Book'}
                     </button>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -331,15 +347,24 @@ export function HomePage() {
         </section>
       )}
 
-      <section id="how-it-works" className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">How it works</h2>
-        <div className="mt-8 grid grid-cols-1 gap-10 sm:grid-cols-3">
+      <section id="how-it-works" className="relative isolate mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        <Flowchart3D variant="steps" />
+        <h2 className="reveal-up relative z-10 font-display text-2xl font-semibold text-foreground">How it works</h2>
+        <div className="relative z-10 mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
           {STEPS.map((step) => (
-            <div key={step.number} className="reveal-item">
-              <span className="font-display text-3xl font-semibold text-accent-ink">{step.number}</span>
+            <div key={step.number} className="flow-node reveal-item surface relative flex flex-col gap-3 rounded-2xl p-6">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 right-4 font-display text-5xl font-semibold text-foreground/5"
+              >
+                {step.number}
+              </span>
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/15 text-accent-ink">
+                <step.icon className="h-5 w-5" strokeWidth={1.75} />
+              </span>
               <div className="step-rule" />
-              <h3 className="mt-3 font-medium text-foreground">{step.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{step.description}</p>
+              <h3 className="font-medium text-foreground">{step.title}</h3>
+              <p className="text-sm text-muted-foreground">{step.description}</p>
             </div>
           ))}
         </div>
@@ -369,12 +394,13 @@ export function HomePage() {
         </div>
       </section>
 
-      <section id="questions" className="relative mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-        <h2 className="reveal-up font-display text-2xl font-semibold text-foreground">Questions</h2>
+      <section id="questions" className="relative isolate mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        <Flowchart3D variant="questions" />
+        <h2 className="reveal-up relative z-10 font-display text-2xl font-semibold text-foreground">Questions</h2>
         <FaqAccordion />
       </section>
 
-      <footer className="relative border-t border-border">
+      <footer className="relative">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="reveal-up grid grid-cols-2 gap-10 sm:grid-cols-4">
             <div className="col-span-2 sm:col-span-1">
@@ -436,7 +462,25 @@ export function HomePage() {
       </footer>
 
       {bookingEvent && (
-        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onConfirm={handleConfirmBooking} />
+        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onCheckout={handleCheckoutBooking} />
+      )}
+      {detailEvent && (
+        <EventDetailModal
+          event={detailEvent}
+          onClose={() => setDetailEvent(null)}
+          onBookTickets={() => {
+            const event = detailEvent;
+            setDetailEvent(null);
+            handleBook(event);
+          }}
+        />
+      )}
+      {seatPickerEvent && (
+        <Seat3DPicker
+          event={seatPickerEvent}
+          onClose={() => setSeatPickerEvent(null)}
+          onCheckout={handleCheckoutSeatBooking}
+        />
       )}
     </div>
   );

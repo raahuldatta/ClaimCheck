@@ -1,11 +1,14 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Send, RotateCcw } from 'lucide-react';
 import { api, getErrorMessage } from '../lib/api';
 import type { AskAiResponse, Event } from '../types';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
+import { Seat3DPicker } from '../components/Seat3DPicker';
+import { hasSeatMap } from '../lib/eventHelpers';
 
 const SUGGESTIONS = [
   'Any concerts in Mumbai next month?',
@@ -22,12 +25,21 @@ interface Exchange {
 }
 
 export function AskAiPage() {
+  const navigate = useNavigate();
   const [message, setMessage] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingEvent, setBookingEvent] = useState<Event | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [seatPickerEvent, setSeatPickerEvent] = useState<Event | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const conversationRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const conversation = conversationRef.current;
+    if (conversation && typeof conversation.scrollTo === 'function') {
+      conversation.scrollTo({ top: conversation.scrollHeight, behavior: 'smooth' });
+    }
+  }, [exchanges]);
 
   useGSAP(
     () => {
@@ -76,40 +88,73 @@ export function AskAiPage() {
     }
   }
 
-  async function handleConfirmBooking(tickets: number) {
+  function handleCheckoutBooking(tickets: number) {
     if (!bookingEvent) return;
-    await api.post(`/events/${bookingEvent.id}/book`, { tickets });
-    setNotice(`Booked ${tickets} ticket(s) for ${bookingEvent.name}.`);
+    const event = bookingEvent;
     setBookingEvent(null);
+    navigate('/checkout', { state: { event, tickets, totalPrice: event.price * tickets } });
+  }
+
+  function handleBookRequest(event: Event) {
+    if (hasSeatMap(event.category)) setSeatPickerEvent(event);
+    else setBookingEvent(event);
+  }
+
+  function handleCheckoutSeatBooking(seatIds: string[], totalPrice: number) {
+    if (!seatPickerEvent) return;
+    const event = seatPickerEvent;
+    setSeatPickerEvent(null);
+    navigate('/checkout', { state: { event, seatIds, totalPrice } });
   }
 
   return (
-    <div ref={listRef} className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <div className="ask-ai-in flex items-center gap-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/15 text-accent-ink">
-          <Sparkles className="h-[18px] w-[18px]" strokeWidth={1.5} />
-        </span>
-        <h1 className="font-display text-3xl font-semibold text-foreground">Ask AI</h1>
+    <div ref={listRef} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="ask-ai-in flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-lg">
+            <Sparkles className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <div>
+            <h1 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">Ask ClaimCheck</h1>
+            <p className="text-sm text-muted-foreground">Search real events in plain language</p>
+          </div>
+        </div>
+        {exchanges.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setExchanges([])}
+            className="flex h-10 items-center gap-2 rounded-full border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span className="hidden sm:inline">New chat</span>
+          </button>
+        )}
       </div>
-      <p className="ask-ai-in mt-2 text-muted-foreground">
-        Ask in plain language - by city, category, date, or price - and I'll search real listings for you.
-      </p>
 
-      {notice && <p className="ask-ai-in mt-4 rounded-full bg-muted px-3 py-2 text-sm text-foreground">{notice}</p>}
-
-      <div className="mt-8 flex flex-col gap-6">
+      <div
+        ref={conversationRef}
+        className="mt-6 flex h-[calc(100svh-240px)] min-h-[480px] flex-col overflow-y-auto rounded-[2rem] border border-border bg-card/55 p-4 backdrop-blur-xl sm:p-6"
+      >
+        <div className="flex flex-1 flex-col justify-end gap-5">
         {exchanges.length === 0 && (
-          <div className="ask-ai-in surface flex flex-wrap gap-2 rounded-2xl p-4">
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setMessage(s)}
-                className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {s}
-              </button>
-            ))}
+          <div className="mx-auto my-auto max-w-2xl text-center">
+            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-accent/10 text-accent-ink">
+              <Sparkles className="h-7 w-7" />
+            </span>
+            <h2 className="mt-5 font-display text-2xl font-semibold text-foreground">What are you in the mood for?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Try a city, category, date, or budget.</p>
+            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setMessage(s)}
+                  className="rounded-2xl border border-border bg-card p-4 text-left text-sm text-foreground transition-all hover:-translate-y-1 hover:border-accent/40 hover:shadow-lg"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -134,7 +179,7 @@ export function AskAiPage() {
                 {ex.events && ex.events.length > 0 && (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {ex.events.map((event) => (
-                      <EventCard key={event.id} event={event} onBook={setBookingEvent} />
+                      <EventCard key={event.id} event={event} onBook={handleBookRequest} />
                     ))}
                   </div>
                 )}
@@ -155,14 +200,23 @@ export function AskAiPage() {
         <button
           type="submit"
           disabled={isSubmitting || !message.trim()}
-          className="cursor-pointer rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          aria-label="Send message"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent shadow-md transition-all hover:scale-105 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isSubmitting ? 'Asking…' : 'Ask'}
+          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
       </form>
+      </div>
 
       {bookingEvent && (
-        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onConfirm={handleConfirmBooking} />
+        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onCheckout={handleCheckoutBooking} />
+      )}
+      {seatPickerEvent && (
+        <Seat3DPicker
+          event={seatPickerEvent}
+          onClose={() => setSeatPickerEvent(null)}
+          onCheckout={handleCheckoutSeatBooking}
+        />
       )}
     </div>
   );

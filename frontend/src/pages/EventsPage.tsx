@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, getErrorMessage } from '../lib/api';
 import type { Event, EventSearchParams } from '../types';
 import { EventCard } from '../components/EventCard';
 import { BookingModal } from '../components/BookingModal';
+import { Seat3DPicker } from '../components/Seat3DPicker';
+import { hasSeatMap } from '../lib/eventHelpers';
 
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'movie'];
-const SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = ['name', 'venue', 'city', 'category', 'minPrice', 'maxPrice'];
+const SEARCH_PARAM_KEYS: (keyof EventSearchParams)[] = [
+  'name',
+  'venue',
+  'city',
+  'category',
+  'dateFrom',
+  'dateTo',
+  'minPrice',
+  'maxPrice',
+];
+type SortOption = 'date-asc' | 'date-desc' | 'price-asc' | 'price-desc' | 'name';
 
 // Seeds the filter form from the URL once, on first render - this is what
 // lets the homepage's search bar and category chips link straight into a
@@ -25,12 +37,15 @@ function filtersFromSearchParams(params: URLSearchParams): EventSearchParams {
 
 export function EventsPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [events, setEvents] = useState<Event[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<EventSearchParams>(() => filtersFromSearchParams(searchParams));
+  const [sortBy, setSortBy] = useState<SortOption>('date-asc');
+  const [filterError, setFilterError] = useState<string | null>(null);
   const [bookingEvent, setBookingEvent] = useState<Event | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [seatPickerEvent, setSeatPickerEvent] = useState<Event | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
 
@@ -99,20 +114,58 @@ export function EventsPage() {
 
   function handleFilterSubmit(e: FormEvent) {
     e.preventDefault();
+    setFilterError(null);
+    if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
+      setFilterError('The start date must be before the end date.');
+      return;
+    }
+    if (
+      filters.minPrice &&
+      filters.maxPrice &&
+      Number(filters.minPrice) > Number(filters.maxPrice)
+    ) {
+      setFilterError('Minimum price cannot be higher than maximum price.');
+      return;
+    }
     loadEvents(filters);
   }
 
   function handleFilterReset() {
     setFilters({});
+    setFilterError(null);
+    setSortBy('date-asc');
     loadEvents({});
   }
 
-  async function handleConfirmBooking(tickets: number) {
+  const sortedEvents = [...events].sort((a, b) => {
+    if (sortBy === 'date-desc') return new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime();
+    if (sortBy === 'price-asc') return a.price - b.price;
+    if (sortBy === 'price-desc') return b.price - a.price;
+    if (sortBy === 'name') return a.name.localeCompare(b.name);
+    return new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime();
+  });
+
+  function handleCheckoutBooking(tickets: number) {
     if (!bookingEvent) return;
-    await api.post(`/events/${bookingEvent.id}/book`, { tickets });
+    const event = bookingEvent;
     setBookingEvent(null);
-    setNotice(`Booked ${tickets} ticket(s) for ${bookingEvent.name}.`);
-    loadEvents(filters);
+    navigate('/checkout', {
+      state: { event, tickets, totalPrice: event.price * tickets },
+    });
+  }
+
+  function handleBookRequest(event: Event) {
+    if (hasSeatMap(event.category)) setSeatPickerEvent(event);
+    else setBookingEvent(event);
+  }
+
+  function handleCheckoutSeatBooking(seatIds: string[], totalPrice: number) {
+    if (!seatPickerEvent) return;
+    const event = seatPickerEvent;
+    setSeatPickerEvent(null);
+    navigate('/checkout', {
+      state: { event, seatIds, totalPrice },
+    });
   }
 
   return (
@@ -122,56 +175,30 @@ export function EventsPage() {
 
       <form
         onSubmit={handleFilterSubmit}
-        className="events-in surface mt-6 grid grid-cols-2 gap-3 rounded-2xl p-4 sm:grid-cols-3 lg:grid-cols-7"
+        className="events-in surface mt-6 grid grid-cols-1 gap-3 rounded-2xl p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <input
-          type="text"
-          placeholder="Name"
-          value={filters.name ?? ''}
-          onChange={(e) => setFilters((f) => ({ ...f, name: e.target.value }))}
-          className="col-span-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground lg:col-span-1"
-        />
-        <input
-          type="text"
-          placeholder="Venue"
-          value={filters.venue ?? ''}
-          onChange={(e) => setFilters((f) => ({ ...f, venue: e.target.value }))}
-          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
-        />
-        <input
-          type="text"
-          placeholder="City"
-          value={filters.city ?? ''}
-          onChange={(e) => setFilters((f) => ({ ...f, city: e.target.value }))}
-          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
-        />
-        <select
-          value={filters.category ?? ''}
-          onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value || undefined }))}
-          className="cursor-pointer rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
-        >
+        <label className="sr-only" htmlFor="event-name-filter">Event name</label>
+        <input id="event-name-filter" type="text" placeholder="Event name" value={filters.name ?? ''} onChange={(e) => setFilters((f) => ({ ...f, name: e.target.value }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
+        <label className="sr-only" htmlFor="event-venue-filter">Venue</label>
+        <input id="event-venue-filter" type="text" placeholder="Venue" value={filters.venue ?? ''} onChange={(e) => setFilters((f) => ({ ...f, venue: e.target.value }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
+        <label className="sr-only" htmlFor="event-city-filter">City</label>
+        <input id="event-city-filter" type="text" placeholder="City" value={filters.city ?? ''} onChange={(e) => setFilters((f) => ({ ...f, city: e.target.value }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
+        <label className="sr-only" htmlFor="event-category-filter">Category</label>
+        <select id="event-category-filter" value={filters.category ?? ''} onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value || undefined }))} className="cursor-pointer rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground">
           <option value="">All categories</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c[0].toUpperCase() + c.slice(1)}
-            </option>
-          ))}
+          {CATEGORIES.map((c) => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
         </select>
-        <input
-          type="number"
-          placeholder="Min price"
-          value={filters.minPrice ?? ''}
-          onChange={(e) => setFilters((f) => ({ ...f, minPrice: e.target.value || undefined }))}
-          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
-        />
-        <input
-          type="number"
-          placeholder="Max price"
-          value={filters.maxPrice ?? ''}
-          onChange={(e) => setFilters((f) => ({ ...f, maxPrice: e.target.value || undefined }))}
-          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground"
-        />
-        <div className="col-span-2 flex gap-2 sm:col-span-1 lg:col-span-1">
+        <label className="text-xs text-muted-foreground" htmlFor="event-date-from">From date
+          <input id="event-date-from" type="date" value={filters.dateFrom ?? ''} onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value || undefined }))} className="mt-1 block w-full rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground" />
+        </label>
+        <label className="text-xs text-muted-foreground" htmlFor="event-date-to">To date
+          <input id="event-date-to" type="date" value={filters.dateTo ?? ''} onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value || undefined }))} className="mt-1 block w-full rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground" />
+        </label>
+        <label className="sr-only" htmlFor="event-min-price">Minimum price</label>
+        <input id="event-min-price" type="number" min={0} placeholder="Min price" value={filters.minPrice ?? ''} onChange={(e) => setFilters((f) => ({ ...f, minPrice: e.target.value || undefined }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
+        <label className="sr-only" htmlFor="event-max-price">Maximum price</label>
+        <input id="event-max-price" type="number" min={0} placeholder="Max price" value={filters.maxPrice ?? ''} onChange={(e) => setFilters((f) => ({ ...f, maxPrice: e.target.value || undefined }))} className="rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground" />
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
           <button
             type="submit"
             className="w-full cursor-pointer rounded-full bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90"
@@ -188,23 +215,64 @@ export function EventsPage() {
         </div>
       </form>
 
-      {notice && <p className="mt-4 rounded-full bg-muted px-3 py-2 text-sm text-foreground">{notice}</p>}
-      {error && <p role="alert" className="mt-4 rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+      {filterError && (
+        <p role="alert" className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {filterError}
+        </p>
+      )}
+      {error && (
+        <div role="alert" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <span>{error}</span>
+          <button type="button" onClick={() => loadEvents(filters)} className="cursor-pointer rounded-full border border-destructive/30 px-3 py-1.5 font-semibold">
+            Retry
+          </button>
+        </div>
+      )}
 
       {isLoading ? (
         <p className="mt-10 text-center text-muted-foreground">Loading events…</p>
       ) : events.length === 0 ? (
-        <p className="mt-10 text-center text-muted-foreground">No events match your search.</p>
-      ) : (
-        <div ref={gridRef} className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {events.map((event) => (
-            <EventCard key={event.id} event={event} onBook={setBookingEvent} />
-          ))}
+        <div className="surface mt-6 rounded-2xl px-6 py-10 text-center">
+          <p className="font-display text-xl font-semibold text-foreground">No events match these filters</p>
+          <p className="mt-2 text-sm text-muted-foreground">Try widening the date, price, or location range.</p>
+          <button type="button" onClick={handleFilterReset} className="mt-5 cursor-pointer rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent">
+            Clear all filters
+          </button>
         </div>
+      ) : (
+        <>
+          <div className="mt-6 flex items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {sortedEvents.length} {sortedEvents.length === 1 ? 'event' : 'events'}
+            </p>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground" htmlFor="event-sort">
+              Sort
+              <select id="event-sort" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)} className="cursor-pointer rounded-full border border-border bg-muted px-3 py-2 text-foreground">
+                <option value="date-asc">Soonest</option>
+                <option value="date-desc">Latest</option>
+                <option value="price-asc">Lowest price</option>
+                <option value="price-desc">Highest price</option>
+                <option value="name">Name A-Z</option>
+              </select>
+            </label>
+          </div>
+          <div ref={gridRef} className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+            {sortedEvents.map((event) => (
+              <EventCard key={event.id} event={event} onBook={handleBookRequest} />
+            ))}
+          </div>
+        </>
       )}
 
       {bookingEvent && (
-        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onConfirm={handleConfirmBooking} />
+        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onCheckout={handleCheckoutBooking} />
+      )}
+      {seatPickerEvent && (
+        <Seat3DPicker
+          event={seatPickerEvent}
+          onClose={() => setSeatPickerEvent(null)}
+          onCheckout={handleCheckoutSeatBooking}
+        />
       )}
     </div>
   );

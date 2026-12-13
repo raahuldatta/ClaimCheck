@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { Search, Zap, Settings2 } from 'lucide-react';
+import { Search, Zap, Settings2, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/api';
 
@@ -17,6 +17,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<'USER' | 'ADMIN'>('USER');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,7 +63,7 @@ export function RegisterPage() {
   return (
     <div
       ref={pageRef}
-      className="mx-auto flex min-h-[85vh] max-w-6xl flex-col items-center gap-12 px-4 py-12 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-16 lg:py-20"
+      className="mx-auto flex min-h-[85svh] max-w-6xl flex-col items-center gap-10 px-4 py-10 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-16 lg:py-16"
     >
       <div className="w-full max-w-lg text-center lg:w-1/2 lg:text-left">
         <span className="auth-in surface inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm text-muted-foreground">
@@ -100,31 +101,51 @@ export function RegisterPage() {
             <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">
               Email
             </label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-border bg-muted px-4 py-3.5 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
-            />
+            <div className="relative">
+              <Mail
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-xl border border-border bg-muted py-3.5 pr-4 pl-11 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
           </div>
 
           <div>
             <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">
               Password
             </label>
-            <input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-border bg-muted px-4 py-3.5 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
-            />
+            <div className="relative">
+              <Lock
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-border bg-muted py-3.5 pr-11 pl-11 text-base text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/30"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Hide typed characters' : 'Show typed characters'}
+                className="absolute top-1/2 right-3 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             <p className="mt-1.5 text-xs text-muted-foreground">At least 6 characters.</p>
           </div>
 
@@ -168,9 +189,10 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="mt-2 cursor-pointer rounded-full bg-accent px-4 py-3.5 text-base font-semibold text-on-accent shadow-lg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-base font-semibold text-on-accent shadow-lg transition-all hover:-translate-y-0.5 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? 'Creating account…' : 'Create account'}
+            {!isSubmitting && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
           </button>
         </form>
 

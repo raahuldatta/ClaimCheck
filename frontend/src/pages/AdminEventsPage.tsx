@@ -134,7 +134,7 @@ export function AdminEventsPage() {
       ) : (
         <div className="admin-in surface mt-6 overflow-x-auto rounded-2xl">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-border text-xs text-muted-foreground">
+            <thead className="text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Event</th>
                 <th className="px-4 py-3">Date</th>
@@ -145,7 +145,7 @@ export function AdminEventsPage() {
             </thead>
             <tbody ref={tableRef}>
               {events.map((event) => (
-                <tr key={event.id} className="admin-row border-b border-border last:border-0">
+                <tr key={event.id} className="admin-row">
                   <td className="px-4 py-3">
                     <p className="font-semibold text-card-foreground">{event.name}</p>
                     <p className="text-xs text-muted-foreground">

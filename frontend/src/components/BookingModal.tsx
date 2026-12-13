@@ -1,23 +1,22 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { X } from 'lucide-react';
 import type { Event } from '../types';
-import { getErrorMessage } from '../lib/api';
 import { formatCurrency } from '../lib/eventHelpers';
 import { prefersReducedMotion } from '../lib/motion';
 
 interface BookingModalProps {
   event: Event;
   onClose: () => void;
-  onConfirm: (tickets: number) => Promise<void>;
+  onCheckout: (tickets: number) => void;
 }
 
-export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
+export function BookingModal({ event, onClose, onCheckout }: BookingModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [tickets, setTickets] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const isClosingRef = useRef(false);
 
   const { contextSafe } = useGSAP(
@@ -53,20 +52,21 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
     gsap.to(overlayRef.current, { opacity: 0, duration: 0.2, ease: 'power2.in', onComplete: onClose });
   });
 
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') handleClose();
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [handleClose]);
+
   function clamp(value: number): number {
     return Math.min(Math.max(value, 1), event.seatsAvailable);
   }
 
-  async function handleConfirm() {
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      await onConfirm(tickets);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setIsSubmitting(false);
-    }
+  function handleCheckout() {
+    onCheckout(tickets);
   }
 
   return (
@@ -83,7 +83,18 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
         onClick={(e) => e.stopPropagation()}
         className="surface-strong w-full max-w-md rounded-2xl p-6 sm:p-8"
       >
-        <h2 className="font-display text-2xl font-semibold text-card-foreground">{event.name}</h2>
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="font-display text-2xl font-semibold text-card-foreground">{event.name}</h2>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={handleClose}
+            aria-label="Close booking dialog"
+            className="cursor-pointer rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
         <p className="mt-1 text-sm text-muted-foreground">
           {event.venue} · {formatCurrency(event.price)} / ticket
         </p>
@@ -126,12 +137,6 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
           Total: {formatCurrency(event.price * tickets)}
         </p>
 
-        {error && (
-          <p role="alert" className="mt-3 rounded-full bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-
         <div className="mt-6 flex justify-end gap-3">
           <button
             type="button"
@@ -142,11 +147,10 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
           </button>
           <button
             type="button"
-            disabled={isSubmitting}
-            onClick={handleConfirm}
-            className="cursor-pointer rounded-full bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={handleCheckout}
+            className="cursor-pointer rounded-full bg-accent px-4 py-2 font-semibold text-on-accent transition-opacity hover:opacity-90"
           >
-            {isSubmitting ? 'Booking…' : 'Confirm booking'}
+            Proceed to checkout
           </button>
         </div>
       </div>

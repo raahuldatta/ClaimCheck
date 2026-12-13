@@ -9,6 +9,7 @@ import { EventsPage } from './pages/EventsPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
 import { AdminEventsPage } from './pages/AdminEventsPage';
 import { AskAiPage } from './pages/AskAiPage';
+import { CheckoutPage } from './pages/CheckoutPage';
 
 // The one motion curve used everywhere, including GSAP's animations
 // elsewhere in the app - see frontend/src/index.css.
@@ -35,6 +36,7 @@ function AnimatedRoutes() {
             <Route path="/events" element={<EventsPage />} />
             <Route path="/my-bookings" element={<MyBookingsPage />} />
             <Route path="/ask-ai" element={<AskAiPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
           </Route>
 
           <Route element={<AdminRoute />}>

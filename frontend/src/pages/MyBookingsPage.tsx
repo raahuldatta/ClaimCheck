@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { api, getErrorMessage } from '../lib/api';
@@ -62,6 +63,7 @@ export function MyBookingsPage() {
   );
 
   async function handleCancel(bookingId: string) {
+    if (!window.confirm('Cancel this booking? Your seats will be released.')) return;
     setCancellingId(bookingId);
     setError(null);
     try {
@@ -88,7 +90,13 @@ export function MyBookingsPage() {
       {isLoading ? (
         <p className="mt-10 text-center text-muted-foreground">Loading your bookings…</p>
       ) : bookings.length === 0 ? (
-        <p className="mt-10 text-center text-muted-foreground">You haven't booked anything yet.</p>
+        <div className="surface mt-6 rounded-2xl px-6 py-10 text-center">
+          <p className="font-display text-xl font-semibold text-foreground">You haven't booked anything yet</p>
+          <p className="mt-2 text-sm text-muted-foreground">Explore upcoming events and reserve your seats.</p>
+          <Link to="/events" className="mt-5 inline-block cursor-pointer rounded-full bg-accent px-4 py-2 text-sm font-semibold text-on-accent">
+            Browse events
+          </Link>
+        </div>
       ) : (
         <ul ref={listRef} className="mt-6 flex flex-col gap-4">
           {bookings.map((booking) => {
@@ -114,7 +122,7 @@ export function MyBookingsPage() {
                 <div className="flex items-center gap-3">
                   <span
                     className={`rounded-full bg-muted px-2.5 py-1 text-xs font-medium ${
-                      booking.status === 'CONFIRMED' ? 'text-foreground' : 'text-muted-foreground'
+                      booking.status === 'CONFIRMED' ? 'text-foreground' : 'font-semibold text-destructive'
                     }`}
                   >
                     {booking.status === 'CONFIRMED' ? 'Confirmed' : 'Cancelled'}
