@@ -23,6 +23,10 @@
 Built test-first with <b>Jest + Supertest</b> on the backend and <b>Vitest + React Testing Library</b> on the frontend, backed by SQLite/<b>Turso</b> (via <b>Prisma ORM</b>'s libSQL driver adapter), authenticated with <b>JWT</b>, deployed on <b>Vercel</b>, and wired to <b>Stripe</b>, <b>TMDB</b>, and an OpenAI-compatible LLM for natural-language search.
 </p>
 
+<p align="center">
+🔗 <b><a href="https://frontend-self-alpha-11.vercel.app">Live demo</a></b> — register, browse, book a seat, and pay with Stripe's test card <code>4242 4242 4242 4242</code> (any future expiry, any CVC)
+</p>
+
 </div>
 
 <br/>
@@ -438,11 +442,11 @@ Every optional integration degrades gracefully if left unset — nothing crashes
 
 | Integration | What it's used for | How to configure |
 |:--|:--|:--|
-| **Stripe** | Hosted Checkout for ticket payments | Get a [test-mode secret key](https://dashboard.stripe.com/test/apikeys) and set `STRIPE_SECRET_KEY`; optionally run `stripe listen --forward-to localhost:4000/api/payments/webhook` and set `STRIPE_WEBHOOK_SECRET` for the webhook path |
+| **Stripe** | Hosted Checkout for ticket payments | Locally: get a [test-mode secret key](https://dashboard.stripe.com/test/apikeys) and set `STRIPE_SECRET_KEY`; optionally run `stripe listen --forward-to localhost:4000/api/payments/webhook` and set `STRIPE_WEBHOOK_SECRET` for the webhook path. On Vercel: `vercel integration add stripe` provisions a sandbox key and sets `STRIPE_SECRET_KEY` automatically — no dashboard visit needed (this is how the live demo is wired up) |
 | **TMDB** | Real poster/overview/cast/rating for movie events | Get a free key at [themoviedb.org](https://www.themoviedb.org/settings/api) and set `TMDB_API_KEY` |
 | **Ask AI** | Natural-language event search | Set `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` — defaults to Groq's free tier, or point at a local Ollama model with no API key at all |
 | **Email (SMTP)** | Real delivery of ticket/reset/verification emails | Set `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`; if left unset, the app automatically falls back to a free Ethereal test inbox and logs a preview link instead |
-| **Turso** | Production database (Vercel's serverless functions can't hold a local SQLite file) | `turso db create claimcheck`, then `turso db show claimcheck --url` and `turso db tokens create claimcheck` for `DATABASE_URL`/`TURSO_AUTH_TOKEN` |
+| **Turso** | Production database (Vercel's serverless functions can't hold a local SQLite file) | Locally: `turso db create claimcheck`, then `turso db show claimcheck --url` and `turso db tokens create claimcheck` for `DATABASE_URL`/`TURSO_AUTH_TOKEN`. On Vercel: `vercel integration add turso` + `vercel storage connect <db-name>` provisions it and sets `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` automatically (schema still needs `backend/scripts/applyMigrationsToTurso.ts` — see below) |
 
 <br/>
 
@@ -452,30 +456,41 @@ Every optional integration degrades gracefully if left unset — nothing crashes
 
 Both halves deploy to **Vercel** — the frontend as a static Vite build, the backend as a Node serverless function (`backend/api/index.ts` wraps the same Express app used locally; `backend/vercel.json` rewrites every path to it). The only thing that changes between local dev and production is where Prisma's libSQL driver adapter points: a local SQLite file in dev/test, a [Turso](https://turso.tech) database in production — same code path either way (`src/lib/prisma.ts`).
 
-**1. Create the Turso database** (free tier):
+**Currently deployed at:**
 
-```bash
-turso db create claimcheck
-turso db show claimcheck --url        # → DATABASE_URL
-turso db tokens create claimcheck     # → TURSO_AUTH_TOKEN
-```
+| | |
+|:--|:--|
+| Frontend | https://frontend-self-alpha-11.vercel.app |
+| Backend | https://backend-ten-mocha-99.vercel.app |
+| Database | Turso (provisioned via Vercel's Storage Marketplace) |
+| Payments | Stripe, test mode (provisioned via Vercel's Marketplace) |
 
-Apply the schema to it once:
-
-```bash
-DATABASE_URL="<the libsql:// url>" TURSO_AUTH_TOKEN="<the token>" npx prisma migrate deploy
-```
-
-**2. Deploy the backend**:
+**1. Create the Turso database.** Easiest via Vercel's own Storage Marketplace, which also sets the env vars for you:
 
 ```bash
 cd backend
-vercel link      # first time only
-vercel env add DATABASE_URL production        # the libsql:// url
-vercel env add TURSO_AUTH_TOKEN production
+vercel link                                   # first time only
+vercel integration add turso                  # provisions a free-tier database
+vercel storage connect <db-name> --yes        # connects it, sets TURSO_DATABASE_URL + TURSO_AUTH_TOKEN
+```
+
+(Or create one directly with the Turso CLI — `turso db create claimcheck`, `turso db show claimcheck --url`, `turso db tokens create claimcheck` — and set `DATABASE_URL`/`TURSO_AUTH_TOKEN` on Vercel yourself instead.)
+
+**Apply the schema to it once.** `npx prisma migrate deploy` doesn't work here — Prisma's CLI rejects any datasource URL that isn't a local `file:` path for a `sqlite`-provider schema (error `P1012`), even though the libSQL driver adapter handles a remote Turso URL fine at runtime. Use the included script instead, which applies each `prisma/migrations/*/migration.sql` directly via `@libsql/client`:
+
+```bash
+vercel env pull .env.turso --environment production --yes
+set -a && source .env.turso && set +a
+npx tsx scripts/applyMigrationsToTurso.ts
+rm .env.turso
+```
+
+**2. Set the remaining env vars and deploy the backend**:
+
+```bash
 vercel env add JWT_SECRET production
 vercel env add FRONTEND_URL production         # the frontend's Vercel URL
-vercel env add STRIPE_SECRET_KEY production    # optional
+vercel integration add stripe                  # provisions a sandbox key, sets STRIPE_SECRET_KEY
 vercel --prod
 ```
 
@@ -557,6 +572,7 @@ Local dev is unaffected by any of this — `DATABASE_URL="file:./dev.db"` with n
 - **Design & frontend.** Used Claude Code's `ui-ux-pro-max` skill to generate a palette/typography/motion design system rather than picking colors ad hoc (persisted under `frontend/design-system/`), and the `gsap-react`/`gsap-scrolltrigger` skills for the correct `useGSAP`/scope/cleanup pattern and scroll-driven animation before writing any animation code.
 - **Quality passes.** Ran the `ponytail-review` skill (simplicity/over-engineering review) and the `unslop` skill (de-genericizing a UI that was starting to look like default AI output) against the frontend; fixes from both are visible in the commit history. Used `run` to actually launch the app and click through flows after changes, rather than trusting type-checks and unit tests alone.
 - **Post-submission hardening.** A follow-up pass audited the shipped app against a real-product checklist and closed several gaps test-first: pagination for event list/search, password reset, email verification, Stripe Checkout (replacing an earlier mock payment form), a GitHub Actions CI workflow, and a pass on the login/register pages driven by Claude Code's `apple-design` skill (Apple HIG review → inline validation, loading states, contrast, consistent brand iconography).
+- **Live deployment.** Migrated Prisma to libSQL (`@prisma/adapter-libsql`) so the same code runs against a local SQLite file or a remote Turso database, deployed both halves to Vercel, and provisioned both Turso and a Stripe sandbox key through Vercel's own Marketplace integrations rather than hand-copying API keys between dashboards. Verified it wasn't just "deployed" but actually working — register/login round-tripped against the live database, a real Stripe test-mode Checkout session was created end-to-end, and the Ask AI filters were confirmed against the live LLM call — before calling it done.
 - **This README, the test report, and this reflection itself** were drafted by the assistant and reviewed/edited before committing, same as the code.
 
 </details>
@@ -587,7 +603,7 @@ Local dev is unaffected by any of this — `DATABASE_URL="file:./dev.db"` with n
 
 - **`PUT /api/events/:id`** lets an admin set `seatsAvailable` below the number of tickets already booked against that event — the kata doesn't specify what should happen to existing bookings that now exceed capacity, so it's left as the admin's responsibility rather than guessed at.
 - **No rate limiting, request logging, or production hardening** (HTTPS, helmet, etc.) — out of scope for a local-first kata submission.
-- **Stripe runs in test mode only** against whatever `STRIPE_SECRET_KEY` is configured — there's no live-mode-specific handling because this is a demo, not a real storefront.
+- **Stripe runs in test mode only**, by design — the live demo's `STRIPE_SECRET_KEY` is a Stripe sandbox key, and there's no live-mode-specific handling because this is a demo, not a real storefront. The webhook path (`/payments/webhook`) also isn't configured on the live deployment (no `STRIPE_WEBHOOK_SECRET`) — the checkout-success page's confirm call is the one that finalizes a booking there, which is the path every real checkout actually takes.
 - **New auth pages lack dedicated component tests** — ForgotPassword/ResetPassword/VerifyEmail/CheckoutSuccess/CheckoutCancel were verified manually in-browser rather than with Vitest, unlike the rest of the frontend.
 
 <br/>
